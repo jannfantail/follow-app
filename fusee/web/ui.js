@@ -1,6 +1,6 @@
 {
 const $ = id => document.getElementById(id), KEY = 'cap-orbite-v1', DAY = 2000;
-let tab = 'base', speed = 1, acc = 0, flight = null, down = false, dirty = true, last = {}, wipe = 0, muted = false;
+let tab = 'base', speed = 1, acc = 0, flight = null, down = false, dirty = true, last = {}, wipe = 0, muted = false, sub = 'tech';
 
 /* ---------- dessins : une seule source SVG, pour les listes et pour la scène ---------- */
 const SHAPES = { // demi-largeur, hauteur totale, hauteur du premier étage, couleur
@@ -84,12 +84,12 @@ const PAGES = {
     const s = G.s, max = G.val('usine'), full = s.lines.length >= max;
     let h = `<h2>Chantiers (${s.lines.length} sur ${max})</h2>`;
     h += s.lines.map(l => row(l.k === 'r' ? rocketArt(l.id) : satArt(l.id), (l.k === 'r' ? ROCKETS : SATS)[l.id].n, `Prêt dans ${l.left} j`, '', bar(1 - l.left / l.tot))).join('');
-    h += s.fix.map(x => row(rocketArt(x.id, 'boost'), `Révision ${ROCKETS[x.id].n}`, x.left > 0 ? `Prête dans ${x.left} j, ${fmt(x.pay)} à la sortie` : `Attend ${fmt(x.pay)} pour sortir`)).join('');
+    h += s.fix.map(x => row(rocketArt(x.id, x.neuf === 'vaisseau' ? 'boost' : x.neuf === 'booster' ? 'up' : ROCKETS[x.id].ship ? undefined : 'boost'), `Révision ${ROCKETS[x.id].n}`, (x.neuf ? `Avec ${x.neuf} neuf. ` : '') + (x.left > 0 ? `Prête dans ${x.left} j, ${fmt(x.pay)} à la sortie` : `Attend ${fmt(x.pay)} pour sortir`))).join('');
     if (!s.lines.length) h += '<p class="p">Rien en fabrication. Lancez une fusée ou un satellite ci-dessous.</p>';
-    h += '<h2>Fusées</h2>' + Object.entries(ROCKETS).map(([i, r]) => row(rocketArt(i), `${r.n}${n(s.rockets.filter(x => x.id === i).length)}`,
-      G.has(r) ? `${r.d}<br>${dec(r.cap)} t en orbite basse, ${r.days} j, ${r.t} t de ${r.fuel === 'k' ? 'kérosène' : 'méthane'}` : `À rechercher au labo`, G.has(r) ? btn('mk', 'r:' + i, 'Produire<br>' + fmt(r.cost), full || s.money < r.cost) : '')).join('');
+    h += '<h2>Fusées</h2>' + Object.entries(ROCKETS).map(([i, r]) => row(rocketArt(i), `${G.has(r) ? G.ver(i) : r.n}${n(s.rockets.filter(x => x.id === i).length)}`,
+      G.has(r) ? `${r.d}<br>${dec(G.cap(i))} t en orbite basse, ${r.days} j, ${r.t} t de ${r.fuel === 'k' ? 'kérosène' : 'méthane'}` : `À rechercher au labo`, G.has(r) ? btn('mk', 'r:' + i, 'Produire<br>' + fmt(r.cost), full || s.money < r.cost) : '')).join('');
     h += '<h2>Satellites, par fonction</h2>' + Object.entries(SATS).map(([i, x]) => row(satArt(i), `${x.n}${n(s.sats[i])}`,
-      G.has(x) ? `${x.d}<br>${dec(x.t)} t, ${ORBITS[x.o].n}, ${x.days} j<br>${[x.rev && '+' + fmt(G.rev(i)), x.sci && '+' + dec(x.sci) + ' recherche'].filter(Boolean).join(' et ')} par jour` : 'À rechercher au labo', G.has(x) ? btn('mk', 's:' + i, 'Produire<br>' + fmt(x.cost), full || s.money < x.cost) : '')).join('');
+      G.has(x) ? `${x.d}<br>${dec(x.t)} t, ${ORBITS[x.o].n}, ${x.days} j<br>${[x.rev && '+' + fmt(G.rev(i)), x.sci && '+' + dec(G.sciOf(i)) + ' recherche'].filter(Boolean).join(' et ')} par jour` : 'À rechercher au labo', G.has(x) ? btn('mk', 's:' + i, 'Produire<br>' + fmt(x.cost), full || s.money < x.cost) : '')).join('');
     return h + '<h2>Installations</h2>' + upg('usine');
     function n(k) { return k ? ` <span class="good">(${k} en stock)</span>` : ''; }
   },
@@ -106,7 +106,7 @@ const PAGES = {
   tir() {
     const s = G.s, p = G.plan();
     let h = '<h2>Fusée</h2>';
-    h += s.rockets.length ? `<div class="pick" data-keep="r">${s.rockets.map(r => `<button data-a="rk" data-v="${r.u}" aria-pressed="${r.u === s.load.u}">${rocketArt(r.id)}${ROCKETS[r.id].n}<br>${r.fl ? r.fl + (r.fl > 1 ? ' vols' : ' vol') : 'neuve'}</button>`).join('')}</div>` : `<p class="p">Aucune fusée prête. Produisez-en une à l’usine.</p>`;
+    h += s.rockets.length ? `<div class="pick" data-keep="r">${s.rockets.map(r => `<button data-a="rk" data-v="${r.u}" aria-pressed="${r.u === s.load.u}">${rocketArt(r.id)}${G.ver(r.id)}<br>${r.fl ? r.fl + (r.fl > 1 ? ' vols' : ' vol') : 'neuve'}</button>`).join('')}</div>` : `<p class="p">Aucune fusée prête. Produisez-en une à l’usine.</p>`;
     h += '<h2>Chargement</h2>'; const st = Object.keys(SATS).filter(f => s.sats[f] > 0);
     h += st.map(f => { const n = s.load.sats[f] || 0, j = s.jobs.filter(j => j.f === f).length;
       return row(satArt(f), SATS[f].n, `${dec(SATS[f].t)} t vers ${ORBITS[SATS[f].o].n}<br>${s.sats[f]} en stock${j ? `, ${j} attendu${j > 1 ? 's' : ''} par un client` : ''}`,
@@ -122,10 +122,22 @@ const PAGES = {
   orbite() {
     const s = G.s, g = {}; for (const o of s.orbit) (g[o.f] = g[o.f] || []).push(o);
     let h = `<h2>Satellites en service</h2><div class="kv"><div><b>${s.orbit.length}</b><span>actifs</span></div><div><b>${dec(G.income())}</b><span>M$ par jour</span></div><div><b>${s.st.ok} / ${s.st.launch}</b><span>tirs réussis</span></div></div>`;
-    h += Object.keys(SATS).filter(f => g[f]).map(f => { const m = Math.min(...g[f].map(o => o.left)); return row(satArt(f), `${SATS[f].n} × ${g[f].length}`, `${SATS[f].rev ? '+' + fmt(G.rev(f) * g[f].length) : '+' + dec(SATS[f].sci * g[f].length) + ' recherche'} par jour<br>${m < 40 ? '<span class="bad">' : '<span>'}prochaine fin de vie dans ${m} j</span>`); }).join('') || '<p class="p">Rien là-haut pour l’instant. Un satellite lancé sans contrat vous appartient et rapporte chaque jour.</p>';
+    h += Object.keys(SATS).filter(f => g[f]).map(f => { const m = Math.min(...g[f].map(o => o.left)); return row(satArt(f), `${SATS[f].n} × ${g[f].length}`, `${SATS[f].rev ? '+' + fmt(G.rev(f) * g[f].length) : '+' + dec(G.sciOf(f) * g[f].length) + ' recherche'} par jour<br>${m < 40 ? '<span class="bad">' : '<span>'}prochaine fin de vie dans ${m} j</span>`); }).join('') || '<p class="p">Rien là-haut pour l’instant. Un satellite lancé sans contrat vous appartient et rapporte chaque jour.</p>';
     return h;
   },
   labo() {
+    const seg = [['tech', 'Recherche'], ['maj', 'Mises à jour']].map(([i, n]) => `<button class="b ${sub === i ? '' : 'alt'}" data-a="sub" data-v="${i}" aria-pressed="${sub === i}">${n}</button>`).join('');
+    return `<div class="seg">${seg}</div>` + (sub === 'maj' ? PAGES.maj() : PAGES.tech());
+  },
+  maj() {
+    const s = G.s, price = c => `${fmt(c[0])}<br>${c[1]} pts`, no = c => s.money < c[0] || s.sci < c[1], dots = l => `<span class="dots" aria-label="niveau ${l} sur 3">${[1, 2, 3].map(i => `<i class="${i <= l ? 'on' : ''}"></i>`).join('')}</span>`;
+    let h = `<div class="kv"><div><b>${t0(s.sci)}</b><span>points de recherche</span></div><div><b>${fmt(s.money)}</b><span>en caisse</span></div></div><p class="p">Une mise à jour profite aussitôt à toutes les fusées du modèle, et aux satellites déjà en orbite.</p>`;
+    for (const [i, r] of Object.entries(ROCKETS)) { if (!G.has(r)) continue;
+      h += `<h2>${G.ver(i)}</h2>` + row(rocketArt(i), `${dec(G.cap(i))} t en orbite basse`, r.re ? (s.tech.recup ? `${Math.round(G.back(i) * 100)} % de récupération${r.ship ? ', booster et vaisseau' : ''}` : 'Récupération à rechercher') : 'Usage unique');
+      for (const [k, x] of Object.entries(UPS)) { if (k === 're' && !(r.re && s.tech.recup)) continue; const l = G.lv(i, k), c = G.upCost(i, k); h += row('', x.n + dots(l), c ? 'Prochain niveau : ' + x.t(l + 1) : x.t(l) + ' (maximum)', c ? btn('upr', i + ':' + k, price(c), no(c)) : '<b class="good">Complet</b>'); } }
+    return h + '<h2>Logiciel des satellites</h2>' + Object.entries(SATS).filter(([, x]) => G.has(x)).map(([f, x]) => { const l = s.su[f] || 0, c = G.satCost(f); return row(satArt(f), x.n + dots(l), `${l ? `+${l * 12} % acquis` : 'Version d’origine'}${c ? `, puis +${(l + 1) * 12} % de rendement` : ''}`, c ? btn('ups', f, price(c), no(c)) : '<b class="good">Complet</b>'); }).join('');
+  },
+  tech() {
     const s = G.s, e = Object.entries(TECHS), li = ([i, x]) => row('', x.n, x.d + (s.tech[i] ? '' : G.open(i) ? '' : `<br>Demande : ${x.r.filter(r => !s.tech[r]).map(r => TECHS[r].n).join(', ')}`), s.tech[i] ? '<b class="good">Acquis</b>' : btn('tech', i, x.c + ' pts', !G.open(i) || s.sci < x.c), !s.tech[i] && G.open(i) ? bar(s.sci / x.c) : '');
     return `<h2>Recherche</h2><div class="kv"><div><b>${t0(s.sci)}</b><span>points</span></div><div><b>+${dec(G.sciDay())}</b><span>par jour</span></div><div><b>${Object.keys(s.tech).length} / ${e.length}</b><span>acquises</span></div></div><p class="p">Chaque lancement rapporte aussi des points, surtout les premières fois.</p>${upg('labo')}`
       + e.filter(([i]) => !s.tech[i] && G.open(i)).map(li).join('') + (e.some(([i]) => !s.tech[i] && !G.open(i)) ? '<h2>Plus tard</h2>' + e.filter(([i]) => !s.tech[i] && !G.open(i)).map(li).join('') : '') + (Object.keys(s.tech).length ? '<h2>Déjà acquis</h2>' + e.filter(([i]) => s.tech[i]).map(li).join('') : '');
@@ -154,6 +166,7 @@ const store = () => { try { localStorage.setItem(KEY, JSON.stringify(G.s)); } ca
 const ACT = {
   tab(v) { tab = v; $('main').scrollTop = 0; }, speed(v) { speed = +v; },
   upg: v => G.upgrade(v), tech: v => { if (G.research(v)) toast(`${TECHS[v].n} : acquis`); }, mk: v => G.make(...v.split(':')),
+  sub(v) { sub = v; $('main').scrollTop = 0; }, upr: v => { const [i, k] = v.split(':'); if (G.updateRocket(i, k)) toast(`${G.ver(i)} : mise à jour installée`); }, ups: v => { if (G.updateSat(v)) toast(`${SATS[v].n} : mise à jour envoyée en orbite`); },
   buy: v => G.buyFuel(v, v === 'k' ? 20 : 100), valve(v) { G.s.on[v] = !G.s.on[v]; }, sign: v => { if (G.sign(+v)) toast('Contrat signé, avance reçue'); },
   borrow: () => G.borrow(), repay: () => G.repay(), rescue: () => G.rescue(),
   rk(v) { G.s.load.u = +v; }, more(v) { const l = G.s.load.sats; l[v] = Math.min(G.s.sats[v], (l[v] || 0) + 1); }, less(v) { const l = G.s.load.sats; l[v] = Math.max(0, (l[v] || 0) - 1); },
@@ -334,8 +347,7 @@ function split(f, t, p) { // séparation des étages
 function barge(f, t, p, d, good) { // retour du premier étage sur la barge
   const hz = H * .6, deck = H * .8, touch = 4, k = Math.min(H * .55, 480), a = Math.max(0, 1 - t / touch), x = W / 2 + a * a * W * .22, y = deck - a * a * H * 1.25, dead = !good && t > touch;
   look(mid(1, 1.22, ease(p)), W / 2, H * .72, t > touch - 1.6 && t < touch + .4 ? 3.5 : dead ? Math.max(0, 12 - (t - touch) * 8) : 0);
-  c.fillStyle = lg(0, 0, 0, hz, '#123f52', '#7d6674', '#e88f6c', '#ffd49a'); c.fillRect(-W, -H, W * 3, H * 3); add(() => { glow(W * .24, hz - 14, W * .6, '255,170,96', .42); }); c.fillStyle = '#fffbe8'; c.beginPath(); c.arc(W * .24, hz - 14, W * .055, 0, 7); c.fill();
-  [[-.1, .2, 1], [.45, .1, 0], [.5, .36, 2]].forEach(([u, v, i]) => c.drawImage(TEX.clouds[i], W * u + t * 3, H * v, W * .8, W * .27));
+  dusk(hz, t);
   c.drawImage(TEX.sea(W, H - hz + 40, D), 0, hz, W, H - hz + 40);
   const bob = calm.matches ? 0 : Math.sin(time * 1.3) * 2, dy = deck + bob;
   c.fillStyle = 'rgba(8,30,38,.5)'; c.beginPath(); c.ellipse(W / 2, dy + 34, W * .44, 12, 0, 0, 7); c.fill();
@@ -346,11 +358,65 @@ function barge(f, t, p, d, good) { // retour du premier étage sur la barge
   if (!dead) {
     const near = ease((t - touch + 1.6) / 1.4), tilt = good ? a * -.16 : a * -.16 + ease((t - 2.4) / 1.6) * .34, legs = ease((t - touch + 1.5) / .9), on = t < touch;
     if (near > 0) smoke(W / 2, dy + 8, W * .36 * near, 18, t * .8, on ? .9 : Math.max(0, .9 - (t - touch) * .45));
-    c.save(); c.translate(x, y + bob - legs * k * .035); c.rotate(tilt); if (on && t > .8) flame(0, 0, k * (f.id === 'condor' ? .05 : .026), k * mid(.2, .3, near));
-    if (f.id !== 'condor') { const w = k * 7 / 166; c.lineCap = 'round'; for (const e of [-1, 1]) { c.strokeStyle = e < 0 ? '#53686d' : '#1c2c30'; c.lineWidth = k * .011; c.beginPath(); c.moveTo(e * w, -k * .1 * (1 - legs * .5)); c.lineTo(e * (w + legs * k * .085), mid(-k * .02, k * .035, legs)); c.moveTo(e * w, -k * .02); c.lineTo(e * (w + legs * k * .085), mid(-k * .02, k * .035, legs)); c.stroke(); } }
-    rocket(f.id === 'lourd' ? 'faucon' : f.id, 'boost', 0, 0, k); c.restore();
+    booster(f.id, x, y + bob, k, tilt, legs, on && t > .8 ? mid(.2, .3, near) : 0);
   } else blast(W / 2, dy - k * .14, t - touch, k);
-  cap(t < touch - .4 ? 'Retour du premier étage' : good ? 'Étage posé' : t > touch ? 'Étage perdu' : '');
+  cap(t < touch - .4 ? f.id === 'lourd' ? 'Le corps central vise la barge' : 'Retour du premier étage' : good ? 'Étage posé' : t > touch ? 'Étage perdu' : '');
+}
+// --- retours sur terre ---
+function dusk(hz, t) {
+  c.fillStyle = lg(0, 0, 0, hz, '#123f52', '#7d6674', '#e88f6c', '#ffd49a'); c.fillRect(-W, -H, W * 3, H * 3); add(() => glow(W * .24, hz - 14, W * .6, '255,170,96', .42)); c.fillStyle = '#fffbe8'; c.beginPath(); c.arc(W * .24, hz - 14, W * .055, 0, 7); c.fill();
+  [[-.1, .2, 1], [.45, .1, 0], [.5, .36, 2]].forEach(([u, v, i]) => c.drawImage(TEX.clouds[i], W * u + t * 3, H * v, W * .8, W * .27));
+}
+const shore = (hz, x, dy) => { const l = TEX.lz(W, H - hz, D, x, dy); c.drawImage(l.c, 0, hz - l.T, W, l.H); };
+function booster(id, x, y, k, tilt, legs, fl) { // premier étage, pieds dépliables
+  c.save(); c.translate(x, y - legs * k * .035); c.rotate(tilt); if (fl) flame(0, 0, k * (id === 'condor' ? .05 : .026), k * fl);
+  if (id !== 'condor') { const w = k * 7 / 166; c.lineCap = 'round'; for (const e of [-1, 1]) { c.strokeStyle = e < 0 ? '#53686d' : '#1c2c30'; c.lineWidth = k * .011; c.beginPath(); c.moveTo(e * w, -k * .1 * (1 - legs * .5)); c.lineTo(e * (w + legs * k * .085), mid(-k * .02, k * .035, legs)); c.moveTo(e * w, -k * .02); c.lineTo(e * (w + legs * k * .085), mid(-k * .02, k * .035, legs)); c.stroke(); } }
+  rocket(id === 'lourd' ? 'faucon' : id, 'boost', 0, 0, k); c.restore();
+}
+function landZone(f, t, p, good) { // Faucon : atterrissage sur la terre ferme, à deux pour la Faucon lourd
+  const hz = H * .6, deck = H * .8, touch = 4, k = Math.min(H * .5, 440), two = f.id === 'lourd', X = two ? [.35, .67] : [.5];
+  look(mid(1, 1.2, ease(p)), W / 2, H * .72, t > touch - 1.6 && t < touch + .4 ? 3.5 : !good && t > touch ? Math.max(0, 12 - (t - touch) * 8) : 0); dusk(hz, t); shore(hz, W * .49, deck - hz - 9);
+  c.strokeStyle = 'rgba(255,246,226,.8)'; c.lineWidth = 2; for (const u of X) for (const r of [.1, .055]) { c.beginPath(); c.ellipse(W * u, deck + 4, W * r, W * r * .16, 0, 0, 7); c.stroke(); }
+  X.forEach((u, i) => {
+    const q = t - i * .35, a = Math.max(0, 1 - q / touch), near = ease((q - touch + 1.6) / 1.4), on = q < touch;
+    if (!on && !good) return blast(W * u, deck - k * .14, q - touch, k * .8);
+    if (near > 0) smoke(W * u, deck + 10, W * (two ? .24 : .34) * near, 14, t * .8 + i, on ? .85 : Math.max(0, .85 - (q - touch) * .45));
+    booster(f.id, W * u + a * a * W * (i ? .2 : -.2) * (two ? 1 : -1), deck - a * a * H * 1.25, k, (i || !two ? -.16 : .16) * a + (good ? 0 : ease((q - 2.4) / 1.6) * .34), ease((q - touch + 1.5) / .9), on && q > .8 ? mid(.2, .3, near) : 0);
+  });
+  cap(t < touch - .4 ? (two ? 'Retour des deux propulseurs' : 'Retour du premier étage') : good ? (two ? 'Double atterrissage' : 'Étage posé') : t > touch ? 'Étage perdu' : '');
+}
+function ship(x, y, k, rot, fl) { // vaisseau Condor, positionné par son centre
+  c.save(); c.translate(x, y); c.rotate(rot); if (fl) flame(0, k * .205, k * .04, k * fl); rocket('condor', 'up', 0, k * .759, k); c.restore();
+}
+function catcher(x, base, h) { // tour de capture
+  const w = Math.max(26, W * .085), n = 10; c.lineWidth = 2.2; c.strokeStyle = '#172c32'; c.beginPath();
+  for (let i = 0; i < n; i++) { const y = base - h * i / n, z = base - h * (i + 1) / n; c.moveTo(x, y); c.lineTo(x + w, z); c.moveTo(x + w, y); c.lineTo(x, z); c.moveTo(x, z); c.lineTo(x + w, z); } c.stroke();
+  c.fillStyle = lg(x - 3, 0, x + 3, 0, '#ffc6a0', '#4c6066'); c.fillRect(x - 3, base - h, 6, h); c.fillStyle = lg(x + w - 3, 0, x + w + 4, 0, '#33484d', '#12242a'); c.fillRect(x + w - 3, base - h, 7, h); c.fillStyle = '#2b4248'; c.fillRect(x - 7, base - h - 6, w + 16, 8);
+  add(() => glow(x + w / 2, base - h - 12, 18, '255,70,40', .9)); return w;
+}
+function arm(x, y, tip, off, front) { // un bras : poutre treillis entre la tour et le véhicule
+  const y2 = y + off, q = front ? 9 : 7; c.fillStyle = lg(0, y - q, 0, y + q, front ? '#a9b8ba' : '#50666c', front ? '#3a4f55' : '#1d3238'); c.beginPath(); c.moveTo(x + 14, y - q); c.lineTo(tip, y2 - q * .6); c.lineTo(tip, y2 + q * .6); c.lineTo(x + 14, y + q); c.fill();
+  c.strokeStyle = 'rgba(12,26,31,.6)'; c.lineWidth = 1.2; c.beginPath(); for (let i = 1; i < 9; i++) { const u = mid(x, tip, i / 9), v = mid(y, y2, i / 9); c.moveTo(u, v - q * .8); c.lineTo(u - 6, v + q * .8); } c.stroke(); if (front) { c.fillStyle = '#e23d22'; c.fillRect(tip, y2 - q * .6, 7, q * 1.2); }
+}
+function capture(part, t, p, good) { // la tour attrape le booster ou le vaisseau
+  const hz = H * .62, deck = H * .82, B = part === 'boost', touch = B ? 4.2 : 5, k = Math.min(H * .62, W * 1.35), x = W * .43, tx = W * .68, ay = deck - k * .56, a = Math.max(0, 1 - t / touch), on = t < touch, dead = !on && !good, shut = good ? ease((t - touch + 1) / 1) : ease((t - touch + 1) / 1) * .5;
+  look(mid(1, 1.2, ease(p)), W * .52, H * .58, t > touch - 1.8 && t < touch + .3 ? 3.5 : dead ? Math.max(0, 14 - (t - touch) * 8) : 0); dusk(hz, t); shore(hz, W * .6, deck - hz - 9);
+  catcher(tx, deck + 4, k * .86); arm(tx, ay, x - k * .1, -k * .07 * (1 - shut), false);
+  const near = ease((t - touch + 1.8) / 1.6); if (near > 0) smoke(x, deck + 12, W * .36 * near, 18, t * .8, on ? .7 : Math.max(0, .7 - (t - touch) * .4));
+  if (dead) blast(x, ay + k * .15, t - touch, k * .9);
+  else if (B) booster('condor', x - a * a * W * .5, ay + k * 84 / 166 - a * a * H * 1.15, k, -.2 * a * Math.min(1, a * 3) + (good ? 0 : ease((t - 3) / 1.2) * .3), 0, on && t > .7 ? mid(.2, .26, near) : 0);
+  else { const flip = ease((t - 1.8) / 1.3), wob = calm.matches ? 0 : Math.sin(t * 5) * .04 * (1 - flip); ship(x - a * a * W * .15, ay + k * .03 - Math.pow(a, 1.4) * H * .48, k, 1.5 * (1 - flip) - Math.sin(Math.PI * ease((t - 2.2) / 2)) * .16 + wob + (good ? 0 : ease((t - 3.8) / 1.2) * .4), on && t > 1.9 ? mid(.14, .24, flip) : 0); }
+  if (!dead) arm(tx, ay + 6, x - k * .1, k * .08 * (1 - shut), true); else arm(tx, ay + 6, x + k * .12, k * .06, true);
+  if (good && !on && t - touch < .5) add(() => { for (const e of [-1, 1]) glow(x + e * k * .08, ay + 4, k * .09, '255,214,150', 1 - (t - touch) * 2); });
+  cap(B ? (t < touch - .5 ? 'Retour du booster' : good ? 'Booster attrapé' : t > touch ? 'Booster perdu' : '') : t < 1.8 ? 'Le vaisseau tombe à plat' : t < 3.4 ? 'Retournement' : good && !on ? 'Vaisseau attrapé' : dead ? 'Vaisseau perdu' : '');
+}
+function reentry(t, p) { // le bouclier chauffe
+  look(mid(1.25, 1, ease(p)), W / 2, H * .5, 2 + 4 * p); const heat = Math.sin(Math.PI * Math.min(1, p * 1.05)), x = W / 2, y = H * .46, k = Math.min(H * .8, W * 1.7);
+  space(1 - p * .7); globe('earth', H * mid(.8, .66, p), Math.max(W * 1.7, H)); lens(W * .1, H * .2, .6);
+  add(() => { glow(x, y + k * .08, k * .5, '255,96,60', .75 * heat); glow(x + k * .04, y + k * .12, k * .3, '255,190,120', .8 * heat);
+    for (let i = 0; i < 34; i++) { const u = (TEX.hash(i, 61) - .5) * k * .44, q = (t * (1.4 + TEX.hash(i, 62)) + TEX.hash(i, 63)) % 1, l = k * (.12 + TEX.hash(i, 64) * .25), v = y + k * .1 - l - q * k * .75; c.fillStyle = lg(0, v, 0, v + l, 'rgba(255,90,120,0)', `rgba(255,${150 + i % 4 * 25},90,${.5 * heat * (1 - q)})`); c.fillRect(x + u, v, 2 + i % 3, l); } });
+  ship(x, y, k, 1.32 + (calm.matches ? 0 : Math.sin(t * 4) * .02), 0);
+  add(() => { c.save(); c.translate(x, y); c.rotate(-.25 + .02); for (const [r, w, col] of [[1, 9, '255,120,90'], [.96, 4, '255,220,170']]) { c.strokeStyle = `rgba(${col},${.75 * heat})`; c.lineWidth = w; c.beginPath(); c.ellipse(0, -k * .03, k * .27 * r, k * .145 * r, 0, .25, Math.PI - .25); c.stroke(); } c.restore(); });
 }
 function fairing(f, t, p) { // ouverture de la coiffe
   const k = Math.min(H * 1.25, W * 2.6), [w, h, B] = SHAPES[f.id], S = img[f.id + 'up'], iw = S.naturalWidth || 150, x = W / 2, y = H * .8 + k * B / 166 * .78, open = ease((t - 1) / 2.6), u = k / 498, fy = (170 - h + 36 - 6) * 3, top = y - k * 164 / 166;
@@ -405,9 +471,15 @@ function launchShots(f) {
   L.push({ d: short ? 3.2 : 4.6, snd: .7, tele: [0, 14, 0, 2300], f(t) { cap(t < 1.8 ? 'Décollage' : ''); look(mid(1.5, 1, ease(t / 1.6)), W * .6, H * .65, Math.max(1, 7 - t * 2)); sceneAt(3 + t); } });
   if (!short) L.push({ d: 4, snd: .5, cap: 'Caméra embarquée', tele: [14, 62, 2300, 7600], f: (t, p) => onboard(f, t, p) });
   L.push({ d: short ? 2.4 : 3.6, snd: t => t < .7 ? .4 : .12, clank: .7, cap: 'Séparation des étages', tele: [66, 98, 7900, 9200], f: (t, p) => split(f, t, p) });
-  if (!short && o.R.re && G.s.tech.recup) L.push({ d: 6.2, fade: 1, snd: t => t > .8 && t < 4 ? .55 : 0, clank: o.back ? 4 : 0, boom: o.back ? 0 : 4, f: (t, p) => barge(f, t, p, 6.2, o.back) });
+  // mode court : on entre dans le plan juste avant le contact
+  const back = (d, touch, ok, f) => { const z = short ? touch - 2 : 0; L.push({ d: d - z, fade: 1, snd: t => t + z > .8 && t + z < touch ? .55 : 0, clank: ok ? touch - z : 0, boom: ok ? 0 : touch - z, f: (t, p) => f(t + z, (t + z) / d) }); };
+  if (o.R.re && G.s.tech.recup) {
+    if (f.id === 'condor') back(6.6, 4.2, o.back, (t, p) => capture('boost', t, p, o.back));
+    else { back(6.4, 4, o.back, (t, p) => landZone(f, t, p, o.back)); if (f.id === 'lourd' && o.back && !short) back(6.2, 4, true, (t, p) => barge(f, t, p, 6.2, true)); }
+  }
   if (!short && f.id !== 'condor') L.push({ d: 4, fade: 1, clank: 1, cap: 'Ouverture de la coiffe', tele: [140, 190, 16000, 24000], f: (t, p) => fairing(f, t, p) });
   const orb = ORBITS[o.orb].n; L.push({ d: short ? 3 : 4.6, fade: 1, cap: o.orb === 'lune' ? 'En vue de la Lune' : o.orb === 'mars' ? 'En vue de Mars' : orb[0].toUpperCase() + orb.slice(1), tele: { leo: [550, 550, 27300, 27300], meo: [20200, 20200, 13900, 13900], geo: [35786, 35786, 11100, 11100] }[o.orb], f: (t, p) => deploy(f, t, p) });
+  if (o.home) { if (!short) L.push({ d: 4.4, fade: 1, snd: .35, cap: 'Rentrée du vaisseau', tele: [95, 58, 26500, 13000], f: reentry }); back(7.6, 5, o.ship, (t, p) => capture('up', t, p, o.ship)); }
   if (o.orb === 'lune' || o.orb === 'mars') L.push({ d: 6.6, fade: 1, snd: t => t < 3.8 ? .3 : 0, clank: 3.8, f: (t, p) => ground(o.orb, t, p) });
   return L;
 }

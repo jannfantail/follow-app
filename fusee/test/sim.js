@@ -43,6 +43,13 @@ function play(seed, max) {
   }
   return when;
 }
+// Mises à jour et récupération de la Condor
+{ G.rnd = () => 0; G.s = G.fresh(); const s = G.s, R = ROCKETS.condor; for (const t in TECHS) s.tech[t] = 1;
+  const fly = (sat, seq) => { let n = 0; G.rnd = () => seq[n++]; s.lvl.cuvem = 3; s.fuel.m = 900; s.pad = 0; s.wx = 'calme'; s.fix = []; s.rockets = [{ u: 1, id: 'condor', fl: 0 }]; s.sats = { [sat]: 1 }; s.load = { u: 1, sats: { [sat]: 1 }, ins: false }; const o = G.roll(); G.land(o); return s.fix[0]; };
+  assert.strictEqual(fly('internet', [0, 0, 0]).pay, 12); assert.strictEqual(fly('internet', [0, 0, 1]).neuf, 'vaisseau'); assert.strictEqual(fly('internet', [0, 0, 1]).pay, 60);
+  assert.strictEqual(fly('internet', [0, 1, 0]).neuf, 'booster'); assert.strictEqual(fly('internet', [0, 1, 1]), undefined); assert.strictEqual(fly('mars', [0, 0, 0]).neuf, 'vaisseau'); assert.strictEqual(s.st.whole, 1);
+  s.money = 1e4; s.sci = 1e4; for (let i = 0; i < 3; i++) for (const k of ['cap', 'rel', 're']) assert(G.updateRocket('condor', k)); assert(!G.updateRocket('condor', 'cap')); assert(!G.updateRocket('moineau', 're'));
+  assert(Math.abs(G.cap('condor') - R.cap * 1.3) < 1e-9); const v = G.rev('telecom'); assert(G.updateSat('telecom')); assert(G.rev('telecom') > v); assert.strictEqual(G.ver('condor'), 'Condor v1.9'); }
 let won = 0;
 for (let i = 1; i <= 20; i++) { const w = play(i, 6000); if (w.length >= 10) won++; console.log('partie', i, 'jours des objectifs :', w.join(' '), '| argent', Math.round(G.s.money)); }
 assert(won >= 18, `seulement ${won}/20 parties arrivent sur Mars`);

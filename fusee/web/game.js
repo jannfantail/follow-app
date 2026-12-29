@@ -10,7 +10,7 @@ const ROCKETS = {
   moineau: { n: 'Moineau', cap: 0.7, cost: 6, days: 8, fuel: 'k', t: 20, rel: .84, d: 'Petite et bon marché, à usage unique.' },
   faucon:  { n: 'Faucon', cap: 12, cost: 30, days: 16, fuel: 'k', t: 120, rel: .87, tech: 'faucon', re: 1, d: 'La polyvalente. Premier étage récupérable.' },
   lourd:   { n: 'Faucon lourd', cap: 40, cost: 75, days: 26, fuel: 'k', t: 340, rel: .87, tech: 'lourd', re: 1, d: 'Trois premiers étages côte à côte.' },
-  condor:  { n: 'Condor', cap: 110, cost: 120, days: 36, fuel: 'm', t: 900, rel: .82, tech: 'condor', re: 1, d: 'Géante au méthane, taillée pour Mars.' },
+  condor:  { n: 'Condor', cap: 110, cost: 120, days: 36, fuel: 'm', t: 900, rel: .82, tech: 'condor', re: 1, ship: 1, d: 'Géante au méthane. Booster et vaisseau récupérables.' },
 };
 const SATS = {
   meteo:    { n: 'Météo', t: .5, o: 'leo', cost: 3, days: 6, rev: .16, life: 360, d: 'Vend des prévisions.' },
@@ -29,15 +29,16 @@ const TECHS = {
   nav:     { n: 'Horloges atomiques', c: 40, r: ['faucon'], d: 'Débloque les satellites de navigation.' },
   telecom: { n: 'Relais géostationnaire', c: 50, r: ['faucon'], d: 'Débloque les satellites télécom.' },
   longue:  { n: 'Panneaux solaires durables', c: 60, d: 'Vos prochains satellites vivent 50 % plus longtemps.' },
-  recup:   { n: 'Récupération des étages', c: 65, r: ['faucon'], d: '80 % des premiers étages reviennent se poser.' },
+  recup:   { n: 'Récupération des étages', c: 65, r: ['faucon'], d: '80 % des premiers étages reviennent se poser sur terre.' },
   moteurs: { n: 'Moteurs éprouvés', c: 65, r: ['avio'], d: '+6 points de réussite au lancement.' },
   science: { n: 'Optique spatiale', c: 50, r: ['obs', 'faucon'], d: 'Débloque le télescope.' },
   internet:{ n: 'Constellation', c: 95, r: ['recup'], d: 'Débloque les lots de satellites internet.' },
   lourd:   { n: 'Faucon lourd', c: 140, r: ['recup'], d: 'Débloque une fusée de 40 t.' },
-  rapide:  { n: 'Remise en état rapide', c: 150, r: ['recup'], d: '96 % de récupération, révision deux fois plus courte.' },
+  rapide:  { n: 'Remise en état rapide', c: 150, r: ['recup'], d: '92 % de récupération, révision deux fois plus courte.' },
   metha:   { n: 'Filière méthane', c: 180, r: ['moteurs', 'recup'], d: 'Débloque la production de méthane.' },
   lune:    { n: 'Alunissage', c: 230, r: ['lourd', 'science'], d: 'Débloque le module lunaire.' },
   condor:  { n: 'Fusée Condor', c: 300, r: ['metha', 'rapide'], d: 'Débloque une fusée géante de 110 t.' },
+  navire:  { n: 'Retour du vaisseau', c: 160, r: ['condor'], d: 'Le vaisseau Condor rentre d’orbite et la tour l’attrape. La fusée entière revole.' },
   mars:    { n: 'Habitat pressurisé', c: 480, r: ['condor', 'lune'], d: 'Débloque l’habitat martien.' },
 };
 // v = valeur par niveau, c = prix du niveau suivant
@@ -50,6 +51,13 @@ const BUILD = {
   raffm: { n: 'Usine de méthane', v: [8, 20, 40, 80], c: [30, 70, 140], u: 't par jour', tech: 'metha' },
   cuvem: { n: 'Cuves de méthane', v: [200, 500, 1200, 3000], c: [20, 50, 110], u: 't stockées', tech: 'metha' },
 };
+// Mises à jour : trois niveaux par piste, valables pour toutes les fusées du modèle
+const UPS = {
+  cap: { n: 'Moteurs', d: 'charge utile', v: .1, t: l => `+${l * 10} % de charge utile` },
+  rel: { n: 'Fiabilité', d: 'réussite', v: .025, t: l => `+${(l * 2.5).toLocaleString('fr-FR')} points de réussite` },
+  re:  { n: 'Réutilisation', d: 'récupération', v: .04, t: l => `+${l * 4} points de récupération, révision −${l * 15} %, ${10 + l * 5} vols par fusée` },
+};
+const UPM = [.5, 1, 1.8], UPS_SCI = { moineau: [6, 12, 22], faucon: [15, 30, 55], lourd: [25, 45, 80], condor: [40, 70, 120] };
 const FUEL = {
   k: { n: 'Kérosène et oxygène', raff: 'raffk', cuve: 'cuvek', make: .04, buy: .12 },
   m: { n: 'Méthane et oxygène', raff: 'raffm', cuve: 'cuvem', make: .03, buy: .1, tech: 'metha' },
@@ -70,6 +78,7 @@ const GOALS = [
   { n: 'Faites voler la Condor', h: 'Elle consomme 900 t de méthane.', m: 150, s: 80, g: s => [s.st.fly.condor || 0, 1] },
   { n: 'Installez un habitat sur Mars', h: 'Le but ultime. Seule la Condor peut l’emporter.', m: 500, s: 200, g: s => [s.st.sat.mars || 0, 1] },
   { n: 'Bâtissez une ville : 4 habitats martiens', h: 'Votre entreprise est entrée dans l’histoire. Continuez !', m: 1000, s: 0, g: s => [s.st.sat.mars || 0, 4] },
+  { n: 'Récupérez une Condor entière', h: 'Recherchez le retour du vaisseau, puis lancez une Condor vers une orbite terrestre.', m: 400, s: 0, g: s => [s.st.whole || 0, 1] },
 ];
 const CLIENTS = ['Institut Alizé', 'Coopérative Hélion', 'Agence Boréale', 'Groupe Mistral', 'Réseau Pélican', 'Université du Cap', 'Ports du Ponant', 'Studio Zénith'];
 const LOAN = 40, LOAN_MAX = 160;
@@ -77,7 +86,7 @@ const LOAN = 40, LOAN_MAX = 160;
 const G = {
   s: null, rnd: Math.random, say: () => {},
   fresh() {
-    return { v: 1, seen: { moineau: 1 }, cine: 'long', day: 1, money: 45, debt: 0, sci: 0, rep: 50, fuel: { k: 25, m: 0 }, on: { k: true, m: true },
+    return { v: 1, seen: { moineau: 1 }, up: {}, su: {}, cine: 'long', day: 1, money: 45, debt: 0, sci: 0, rep: 50, fuel: { k: 25, m: 0 }, on: { k: true, m: true },
       lvl: { usine: 0, labo: 0, pas: 0, raffk: 0, cuvek: 0, raffm: 0, cuvem: 0 }, tech: {}, id: 10,
       lines: [{ k: 's', id: 'meteo', left: 3, tot: 6 }], rockets: [{ u: 1, id: 'moineau', fl: 0 }], fix: [], sats: {}, orbit: [],
       offers: [], jobs: [], goal: 0, wx: 'calme', pad: 0, load: { u: 1, sats: {}, ins: false },
@@ -115,6 +124,22 @@ const G = {
   rescue() { const s = this.s; if (!this.broke()) return false; s.money = 40; s.debt = 80; s.rep = Math.max(10, s.rep - 25); return true; },
   broke() { return this.s.money < 10 && this.s.debt + LOAN > LOAN_MAX; },
 
+  // --- mises à jour ---
+  lv(id, k) { return (this.s.up[id] || {})[k] || 0; },
+  ver(id) { return ROCKETS[id].n + ' v1.' + ['cap', 'rel', 're'].reduce((a, k) => a + this.lv(id, k), 0); },
+  cap(id) { return ROCKETS[id].cap * (1 + this.lv(id, 'cap') * UPS.cap.v); },
+  back(id) { const s = this.s; return Math.min(.99, (s.tech.rapide ? .92 : .8) + this.lv(id, 're') * UPS.re.v); },
+  upCost(id, k) { const l = this.lv(id, k); return l > 2 ? null : [Math.round(ROCKETS[id].cost * UPM[l]), UPS_SCI[id][l]]; },
+  updateRocket(id, k) {
+    const s = this.s, c = this.upCost(id, k);
+    if (!c || !this.has(ROCKETS[id]) || (k === 're' && !(ROCKETS[id].re && s.tech.recup)) || s.sci < c[1] || !this.pay(c[0])) return false;
+    s.sci -= c[1]; (s.up[id] = s.up[id] || {})[k] = this.lv(id, k) + 1; return true;
+  },
+  satCost(f) { const l = this.s.su[f] || 0; return l > 2 ? null : [Math.round(SATS[f].cost * [.8, 1.6, 3][l]), [8, 16, 30][l]]; },
+  updateSat(f) { const s = this.s, c = this.satCost(f); if (!c || !this.has(SATS[f]) || s.sci < c[1] || !this.pay(c[0])) return false; s.sci -= c[1]; s.su[f] = (s.su[f] || 0) + 1; return true; },
+  boost(f) { return 1 + (this.s.su[f] || 0) * .12; },
+  sciOf(f) { return (SATS[f].sci || 0) * this.boost(f); },
+
   // --- contrats ---
   offer() {
     const s = this.s, ids = Object.keys(SATS).filter(i => i !== 'mars' && this.has(SATS[i]));
@@ -138,7 +163,7 @@ const G = {
     const list = Object.entries(s.load.sats).filter(([f, n]) => n > 0);
     const mass = list.reduce((a, [f, n]) => a + SATS[f].t * n, 0), orb = list.length ? SATS[list[0][0]].o : 'leo';
     if (!r) return { ok: false, e: ['Choisissez une fusée'], mass, orb, list };
-    const R = ROCKETS[r.id], cap = R.cap * ORBITS[orb].k;
+    const R = ROCKETS[r.id], cap = this.cap(r.id) * ORBITS[orb].k;
     if (!list.length) e.push('Chargez au moins un satellite');
     if (list.some(([f]) => SATS[f].o !== orb)) e.push('Tous les satellites doivent viser la même destination');
     if (mass > cap + 1e-9) e.push('Charge trop lourde pour cette destination');
@@ -147,15 +172,17 @@ const G = {
     if (s.wx === 'orage') e.push('Orage sur la base : attendez');
     const value = list.reduce((a, [f, n]) => a + SATS[f].cost * n, 0) + R.cost, ins = Math.round(value * 1.2) / 10;
     if (s.load.ins && s.money < ins) e.push('Pas assez d’argent pour l’assurance');
-    const p = Math.max(.05, Math.min(.985, R.rel + (s.tech.avio ? .05 : 0) + (s.tech.moteurs ? .06 : 0) + Math.min(.1, (s.st.fly[r.id] || 0) * .012) - (s.wx === 'vent' ? .08 : 0)));
+    const p = Math.max(.05, Math.min(.985, R.rel + this.lv(r.id, 'rel') * UPS.rel.v + (s.tech.avio ? .05 : 0) + (s.tech.moteurs ? .06 : 0) + Math.min(.1, (s.st.fly[r.id] || 0) * .012) - (s.wx === 'vent' ? .08 : 0)));
     return { ok: !e.length, e, r, R, cap, mass, orb, list, p, ins, value };
   },
   // Tire au sort l'issue ; rien n'est modifié avant land().
   roll() {
     const s = this.s, p = this.plan(); if (!p.ok) return null;
     const ok = this.rnd() < p.p;
-    const back = ok && !!p.R.re && !!s.tech.recup && this.rnd() < (s.tech.rapide ? .96 : .8);
-    return { ...p, win: ok, back };
+    const back = ok && !!p.R.re && !!s.tech.recup && this.rnd() < this.back(p.r.id);
+    // le vaisseau rentre des orbites terrestres ; sur la Lune et Mars il reste sur place
+    const home = ok && !!p.R.ship && !!s.tech.navire && p.orb !== 'lune' && p.orb !== 'mars', ship = home && this.rnd() < this.back(p.r.id);
+    return { ...p, win: ok, back, home, ship };
   },
   land(o) {
     const s = this.s, out = [], R = o.R;
@@ -175,11 +202,20 @@ const G = {
         else { const L = Math.round(SATS[f].life * (s.tech.longue ? 1.5 : 1)); s.orbit.push({ f, left: L, tot: L }); out.push(`${SATS[f].n} en service pour vous${SATS[f].rev ? ` : ${fmt(this.rev(f))} par jour` : ''}`); }
       }
       s.sci += sci; out.push(`+${sci} points de recherche`);
-      if (o.back) {
-        const fl = o.r.fl + 1; s.st.recov++;
-        if (fl >= 10) out.push('Étage récupéré, puis retiré après 10 vols');
-        else { s.fix.push({ id: o.r.id, fl, left: Math.ceil(R.days * (s.tech.rapide ? .15 : .35)), pay: Math.round(R.cost * 1.5) / 10 }); out.push(`Premier étage récupéré (vol n° ${fl}), révision lancée`); }
-      } else if (R.re && s.tech.recup) out.push('Premier étage perdu à l’atterrissage');
+      if (R.re && s.tech.recup) {
+        const stage = R.ship ? 'Booster' : 'Premier étage', l = this.lv(o.r.id, 're');
+        out.push(o.back ? `${stage} récupéré (vol n° ${o.r.fl + 1})` : `${stage} perdu à l’atterrissage`);
+        if (o.home) out.push(o.ship ? 'Vaisseau récupéré' : 'Vaisseau perdu au retour');
+        if (o.back) s.st.recov++;
+        if (o.back && o.ship) { s.st.whole = (s.st.whole || 0) + 1; out.push('Fusée entière récupérée'); }
+        if (o.back || o.ship) {
+          const fl = o.r.fl + 1, all = !R.ship || (o.back && o.ship);
+          // Condor : la pièce perdue est refabriquée (booster 60 %, vaisseau 40 % du prix)
+          const part = (!R.ship ? .15 : .1) * (1 - l * .15) + (all ? 0 : o.back ? .4 : .6);
+          if (fl >= 10 + l * 5) out.push(`Fusée retirée du service après ${fl} vols`);
+          else { s.fix.push({ id: o.r.id, fl, left: Math.ceil(R.days * ((s.tech.rapide ? .15 : .35) * (1 - l * .15) + (all ? 0 : .3))), pay: Math.round(R.cost * part * 10) / 10, neuf: all ? '' : o.back ? 'vaisseau' : 'booster' }); out.push('Révision lancée à l’usine'); }
+        }
+      }
     } else {
       s.rep = Math.max(0, s.rep - 6); s.sci += 6; out.push('Fusée et satellites détruits', 'L’enquête rapporte 6 points de recherche');
       if (s.load.ins) { const a = Math.round(o.value * .8); s.money += a; out.push(`L’assurance verse ${fmt(a)}`); }
@@ -189,11 +225,11 @@ const G = {
   },
 
   // --- économie quotidienne ---
-  rev(f) { return SATS[f].rev * (f === 'internet' ? Math.min(2.5, 1 + .06 * active(this.s, 'internet')) : 1); },
+  rev(f) { return SATS[f].rev * this.boost(f) * (f === 'internet' ? Math.min(2.5, 1 + .06 * active(this.s, 'internet')) : 1); },
   upkeep() { return .05 + Object.values(this.s.lvl).reduce((a, b) => a + b, 0) * .06; },
   income() { return this.s.orbit.reduce((a, o) => a + this.rev(o.f), 0); },
   net() { const s = this.s; return this.income() - this.upkeep() - s.debt * .001; },
-  sciDay() { return this.val('labo') + this.s.orbit.reduce((a, o) => a + (SATS[o.f].sci || 0), 0); },
+  sciDay() { return this.val('labo') + this.s.orbit.reduce((a, o) => a + this.sciOf(o.f), 0); },
   tick() {
     const s = this.s; s.day++;
     s.money += this.net(); s.sci += this.sciDay(); if (s.pad > 0) s.pad--;
@@ -237,4 +273,4 @@ const G = {
   },
 };
 function fmt(x) { const a = Math.abs(x); return x.toLocaleString('fr-FR', { minimumFractionDigits: 0, maximumFractionDigits: a >= 100 ? 0 : a < 1 ? 2 : 1 }) + ' M$'; }
-if (typeof module !== 'undefined') module.exports = { G, SATS, ROCKETS, TECHS, BUILD, GOALS, FUEL, ORBITS };
+if (typeof module !== 'undefined') module.exports = { UPS, G, SATS, ROCKETS, TECHS, BUILD, GOALS, FUEL, ORBITS };

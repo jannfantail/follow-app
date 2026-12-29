@@ -64,5 +64,6 @@ const TEX = (() => {
     for (let i = 0; i < 26; i++) { const k = hash(i, 31), y = h * (.36 + k * .62), x = hash(i, 32) * W, r = 4 + k * k * W * .12 * hash(i, 33); g.fillStyle = 'rgba(20,12,12,.38)'; g.beginPath(); g.ellipse(x, y, r, r * .28, 0, 0, 7); g.fill(); g.strokeStyle = 'rgba(255,232,206,.42)'; g.lineWidth = 1 + k; g.beginPath(); g.ellipse(x, y, r, r * .28, 0, .2, 2.9); g.stroke(); }
     for (let i = 0; i < W * 3; i++) { const k = hash(i, 41), y = h * (.33 + k * .67), x = hash(i, 42) * W, s = .5 + k * 3.4 * hash(i, 43); g.fillStyle = 'rgba(16,8,8,.4)'; g.beginPath(); g.ellipse(x + s * .8, y + s * .3, s * 1.5, s * .5, 0, 0, 7); g.fill(); g.fillStyle = m ? '#cf835f' : '#c9c5bb'; g.globalAlpha = .7; g.beginPath(); g.ellipse(x, y - s * .2, s, s * .7, 0, 0, 7); g.fill(); g.globalAlpha = 1; }
     g.globalCompositeOperation = 'source-atop'; g.fillStyle = g.createPattern(grain, 'repeat'); g.fillRect(0, 0, W, h); g.fillRect(0, 0, W, h); return c; });
-  return { sea, surface, grain, clouds, puffs, planet, land, fbm, hash };
+  const lz = (W, gh, D, x, y) => once(['lz', W, gh, D, x, y].join(), () => land(W, gh, D, x, y));
+  return { lz, sea, surface, grain, clouds, puffs, planet, land, fbm, hash };
 })();
