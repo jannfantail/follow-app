@@ -1,7 +1,7 @@
 // Joue des parties entières avec un joueur automatique : vérifie les invariants et l'équilibrage.
 // Usage : node fusee/test/sim.js
 const assert = require('assert');
-const { PARTS, COL, EVENTS, LOANS, G, SATS, ROCKETS, TECHS, BUILD, GOALS, FUEL, ORBITS } = require('../web/game.js');
+const { BOT, KEEP, PARTS, COL, EVENTS, LOANS, G, SATS, ROCKETS, TECHS, BUILD, GOALS, FUEL, ORBITS } = require('../web/game.js');
 function rng(a) { return () => { a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
 const MARS = GOALS.findIndex(g => g.n.includes('habitat sur Mars')), NET = GOALS.findIndex(g => g.n.includes('lots internet'));
 const ORDER = ['obs', 'faucon', 'avio', 'recup', 'equipage', 'station', 'nav', 'telecom', 'internet', 'science', 'moteurs', 'lourd', 'rapide', 'longue', 'lune', 'metha', 'condor', 'mars'];
@@ -89,8 +89,21 @@ function play(seed, max) {
 { G.rnd = () => .5; const s = G.s = G.fresh(); s.money = 1000; s.tech.faucon = 1; s.lvl.usine = 3; s.lines = []; assert.strictEqual(G.quote('r', 'faucon').cost, 30); assert.strictEqual(G.quote('r', 'faucon').days, 16);
   assert(G.shopUp('moteur')); s.parts.moteur = 4.5; s.parts.coque = 9; const q = G.quote('r', 'faucon'); assert.strictEqual(q.cost, 15); assert.strictEqual(q.days, 10); const m = s.money; assert(G.make('r', 'faucon')); assert.strictEqual(s.money, m - 15); assert.strictEqual(s.parts.moteur, .5); assert.strictEqual(s.parts.coque, 5);
   for (let i = 0; i < 90; i++) { s.ev = null; G.tick(); } assert.strictEqual(s.parts.moteur, G.room('moteur')); assert(G.partRev() > 0); assert(G.sellParts('moteur') > 40); assert.strictEqual(s.parts.moteur, 0); assert.strictEqual(G.sellParts('elec'), 0);
-  s.lines = []; s.sats = {}; s.auto['s:meteo'] = true; for (let i = 0; i < 40; i++) G.factory(); assert.strictEqual(s.lines.length, 1); s.money = 2; s.lines = []; G.factory(); assert.strictEqual(s.lines.length, 0);
+  s.lines = []; s.sats = {}; s.auto = { 's:meteo': true }; G.series(); assert.strictEqual(s.lines.length, 1); s.money = 2; s.lines = []; G.series(); assert.strictEqual(s.lines.length, 0); assert.strictEqual(G.autoState('s', 'meteo')[0], 'wait');
+  // le premier + démarre tout de suite, même avec du stock ; la réserve est tenue puis remplacée
+  s.money = 1000; s.auto = {}; s.rockets = [{ u: 9, id: 'moineau', fl: 0 }]; s.sats = {}; G.aim('r', 'moineau', 1); assert.strictEqual(G.target('r', 'moineau'), 2); assert.strictEqual(s.lines.length, 1); G.aim('s', 'meteo', 1); G.aim('s', 'meteo', 1); assert.strictEqual(s.lines.length, 3);
+  const days = n => { for (let i = 0; i < n; i++) { s.ev = null; G.tick(); } }; days(30); assert.strictEqual(s.rockets.length, 2); assert.strictEqual(s.sats.meteo, 2); assert.strictEqual(s.lines.length, 0); s.rockets.pop(); s.sats.meteo = 0; G.tick(); assert.strictEqual(s.lines.length, 3);
+  s.lines = []; s.auto = {}; s.sats = {}; s.jobs = [{ i: 1, f: 'meteo', who: 'x', pay: 5, adv: 1, left: 90 }, { i: 2, f: 'meteo', who: 'y', pay: 5, adv: 1, left: 90 }]; s.bot.on.jobs = true; s.rockets = [{ u: 9, id: 'moineau', fl: 0 }]; G.series(); assert.strictEqual(s.lines.length, 2); for (let i = 0; i < 12; i++) G.aim('r', 'moineau', 1); assert.strictEqual(G.target('r', 'moineau'), 9); for (let i = 0; i < 12; i++) G.aim('r', 'moineau', -1); assert.strictEqual(G.target('r', 'moineau'), 0);
   const o = JSON.parse(JSON.stringify(s)); delete o.parts; delete o.shop; delete o.auto; assert(G.load(o)); G.tick(); assert(Number.isFinite(G.s.money)); }
+// Pilote automatique : chaque règle, la réserve, la main laissée au joueur, puis des parties entières sans rien toucher
+{ G.rnd = () => .5; let s = G.s = G.fresh(); G.setBot('sign'); assert.strictEqual(s.jobs.length, 0); G.offer(); G.robot(); assert.strictEqual(s.jobs.length, 1); G.setBot('jobs'); G.setBot('fly'); G.setBot('fuel'); const m = s.st.contracts;
+  for (let i = 0; i < 60; i++) { s.ev = null; G.tick(); } assert(s.st.contracts > m, 'contrat livré tout seul'); assert(s.bot.log.length > 2 && s.bot.log.length <= 12);
+  s = G.s = G.fresh(); s.money = 1000; s.wx = 'calme'; s.sats = { meteo: 2 }; s.jobs = [{ i: 1, f: 'meteo', who: 'x', pay: 9, adv: 1, left: 50 }]; s.bot.on.own = true; assert.strictEqual(G.demands()[0].n, 1); s.load.sats = { meteo: 1 }; assert(G.autoFly().includes('vous-même')); assert.strictEqual(s.st.launch, 0); s.load.sats = {}; s.bot.on.fly = true; assert.strictEqual(G.autoFly(), ''); assert.strictEqual(s.st.launch, 1); assert.strictEqual(s.st.contracts, 1);
+  s.sats = { lune: 1 }; assert.strictEqual(G.demands().length, 0, 'première Lune au joueur'); s.st.sat.lune = 1; assert.strictEqual(G.demands().length, 1);
+  s = G.s = G.fresh(); s.money = 30; s.bot.keep = 25; G.setBot('all'); G.aim('r', 'moineau', 1); assert(s.money >= 25); for (const k in BOT) assert(Array.isArray(G.botState(k)) && G.botState(k)[1]); G.setBot('none'); assert(!Object.values(s.bot.on).some(Boolean)); for (let i = 0; i < 12; i++) G.keepAt(1); assert.strictEqual(s.bot.keep, 1000); for (let i = 0; i < 12; i++) G.keepAt(-1); assert.strictEqual(s.bot.keep, 0);
+  const o = JSON.parse(JSON.stringify(s)); delete o.bot; assert(G.load(o)); G.tick(); assert.strictEqual(G.s.bot.keep, 10);
+  for (let seed = 1; seed <= 6; seed++) { G.rnd = rng(seed); s = G.s = G.fresh(); G.setBot('all'); s.auto = { 's:meteo': 1, 's:obs': 1, 's:nav': 1 }; let low = 99; for (let d = 0; d < 1500; d++) { G.tick(); for (const k in BOT) G.botState(k); low = Math.min(low, s.money); assert(Number.isFinite(s.money) && Object.values(s.sats).every(n => n >= 0) && s.lines.length <= G.val('usine')); }
+    console.log(`tout automatique ${seed} : caisse ${Math.round(s.money)} (min ${Math.round(low)}), ${s.st.ok}/${s.st.launch} tirs, ${s.st.contracts} contrats, ${Object.keys(s.tech).length} recherches, ${G.net().toFixed(1)} par jour`); assert(s.money > 0 && low > -15 && s.st.contracts > 5, 'le pilote automatique ne ruine pas la partie'); } }
 let won = 0, saved = 0;
 for (let i = 1; i <= 20; i++) { const w = play(i, 6000); if (G.s.st.sat.mars) won++; console.log('partie', i, 'jours des objectifs :', w.join(' '), '| argent', Math.round(G.s.money)); }
 assert(won >= 18, `seulement ${won}/20 parties arrivent sur Mars`);
