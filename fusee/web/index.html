@@ -4,10 +4,11 @@
 <meta charset="utf-8">
 <title>Cap Orbite</title>
 <meta name="claude:search" content="Jeu de gestion spatiale en français pour téléphone. Le joueur construit des fusées et des satellites, produit le carburant, choisit la fonction de chaque satellite, signe des contrats, lance, récupère et met à jour ses fusées, puis fait évoluer sa base jusqu'à Mars. Lancements, atterrissages et arrivées sur la Lune et Mars en cinématiques. Scène illustrée de base de lancement au crépuscule. Genre tycoon, simulation d'entreprise de fusées.">
-<meta name="version" content="1.7">
-<meta name="nouveautes" content="Production automatique refaite : choisissez combien garder en réserve|Pilote automatique : 15 règles pour contrats, tirs, recherche et entreprise|Chaque règle dit ce qu’elle fait ou ce qu’elle attend|Réserve d’argent et journal des actions">
+<meta name="version" content="1.8">
+<meta name="nouveautes" content="Au-delà de Mars : astéroïdes, Jupiter, Saturne et la fusée géante Léviathan|Votre base continue de tourner quand vous êtes absent, avec un résumé au retour|Dessinez votre propre fusée dans Labo, Ma fusée, et essayez ses moteurs au banc|Trois nouvelles bases de lancement dans Tir : Guyane, Floride et plateforme en mer|Sauvetages en orbite, avec amarrage au doigt|Musée et 26 médailles, difficulté au choix et visite guidée dans Base">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Barlow:wght@400;500;600&display=swap">
+<style id="hint"></style>
 <style>
 :root{--ink:#0c2a31;--deep:#0f3b46;--mute:#4d666c;--line:#d5dfdf;--soft:#edf3f1;--hot:#e23d22;--ok:#0b6b5c}
 *{box-sizing:border-box;min-width:0}
@@ -65,6 +66,11 @@ textarea{width:100%;height:80px;font-size:16px;margin:10px 0;border:1px solid #8
 .ev{background:var(--grain),linear-gradient(#fff4e2,#ffe3c2);box-shadow:inset 0 0 0 1px #d99a5a66,0 2px 6px #0c2a3130;border-radius:12px;padding:14px;margin:0 0 18px}.ev .p{color:#5b4632}
 .sw{display:flex;gap:6px}.sw button{width:44px;height:44px;padding:5px;border:2px solid var(--line);border-radius:10px;background:#fff}.sw button[aria-pressed=true]{border-color:var(--ink)}.sw i{display:block;width:100%;height:100%;border-radius:6px;box-shadow:inset 0 1px #ffffff80,inset 0 0 0 1px #0c2a3130}.sw svg{width:100%;height:100%;display:block}
 .b small{font-size:13px;font-weight:500}.seg .b{padding:6px 4px}input{width:100%;height:48px;font:600 20px Barlow,Roboto,sans-serif;margin:10px 0 14px;border:1px solid #8aa0a3;border-radius:8px;padding:0 12px;user-select:text;-webkit-user-select:text}
+#coach{display:flex;gap:10px;align-items:center;justify-content:space-between;padding:10px 14px;background:linear-gradient(#fff4e2,#ffe3c2);border-top:2px solid #e23d22;font-size:15px;line-height:1.3}#coach[hidden],#app.fly #coach{display:none}#coach .b{flex:none}#app.guide #toast{bottom:150px}#coach small{color:#8a3a1f;font-weight:600}
+@keyframes hint{to{box-shadow:0 0 0 3px #ff6a4d,0 0 16px 4px #ff6a4d}}@media(prefers-reduced-motion:reduce){#app *{animation-duration:0s!important}}
+.seg.five{gap:5px}.seg.five .b,.seg.plan .b{font-size:16px;padding:6px 2px;position:relative}.seg .b i{position:absolute;top:4px;right:5px;width:8px;height:8px;border-radius:4px;background:#ff6a4d}
+.medals{display:grid;grid-template-columns:repeat(auto-fill,minmax(98px,1fr));gap:10px;margin-top:14px}.medals div{text-align:center;padding:10px 6px;border-radius:10px;background:#eef3f1}.medals div.on{background:var(--grain),linear-gradient(#fff8e6,#ffe8bd);box-shadow:inset 0 0 0 1px #d9a95a80}.medals svg{width:44px;height:50px}.medals b{display:block;font:700 17px/1.1 "Barlow Condensed","Roboto Condensed",sans-serif}.medals span{font-size:13px;line-height:1.2;color:var(--mute);display:block;margin-top:3px}
+.draft{display:grid;grid-template-columns:104px minmax(0,1fr);gap:14px;align-items:center}.draft>svg{width:104px;height:170px;border-radius:10px;background:linear-gradient(#ffffff18 1px,#0000 1px) 0 0/100% 13px,linear-gradient(90deg,#ffffff18 1px,#0000 1px) 0 0/13px 100%,linear-gradient(#1f5f86,#123f66);padding:6px}
 /* matière : grain, relief des boutons, vignettes éclairées */
 main{background:linear-gradient(#ffffffa6,#f6f9f7a6),var(--grain),#fff}
 #app.fly #toast,#app.fly #hud{display:none}
@@ -91,6 +97,7 @@ nav button[aria-current=page]{background:var(--grain),linear-gradient(#fff,#e6ee
       <button data-a="speed" data-v="0" aria-label="Pause">II</button><button data-a="speed" data-v="1">x1</button><button data-a="speed" data-v="3">x3</button></div>
   </div>
   <main id="main"></main>
+  <div id="coach" role="status" hidden></div>
   <nav id="nav"></nav>
   <div id="toast" role="status"></div>
   <div id="dlg" role="dialog" aria-modal="true" hidden><div></div></div>

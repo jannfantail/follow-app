@@ -1,9 +1,11 @@
 package ch.caporbite.jeu;
 
 import android.app.Activity;
+import android.os.Build;
 import android.os.Bundle;
 import android.os.SystemClock;
 import android.view.ViewGroup;
+import android.webkit.JavascriptInterface;
 import android.webkit.RenderProcessGoneDetail;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
@@ -17,7 +19,7 @@ public class MainActivity extends Activity {
 
     private WebView web;
     private Updater updater;
-    private boolean ready, checking;
+    private boolean ready, checking, away;
     private long lastCheck = -EVERY;
     private static long lastGone = -60000;
 
@@ -32,9 +34,23 @@ public class MainActivity extends Activity {
         s.setDomStorageEnabled(true); // sauvegarde de la partie
         s.setBlockNetworkLoads(true); // la page n'a jamais accès au réseau, seul Updater s'en sert
         s.setTextZoom(100);
+        web.addJavascriptInterface(new Bridge(), "CapAndroid"); // la page n'affiche que le jeu, jamais un site
         web.setWebViewClient(new Page());
         setContentView(web);
         load();
+    }
+
+    /** Appelé par le jeu (ui.js) pour les rappels. */
+    private final class Bridge {
+        @JavascriptInterface
+        public void plan(String json) {
+            Rappels.plan(getApplicationContext(), json);
+        }
+
+        @JavascriptInterface
+        public void ask() {
+            if (Build.VERSION.SDK_INT >= 33) runOnUiThread(() -> requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"}, 1));
+        }
     }
 
     private final class Page extends WebViewClient {
@@ -82,15 +98,22 @@ public class MainActivity extends Activity {
 
     @Override
     protected void onPause() {
-        if (web != null) web.onPause(); // met le temps du jeu et le son en pause
+        away = true;
+        // le jeu note l'heure de départ et prépare ses rappels, puis le temps et le son s'arrêtent
+        if (web != null) web.evaluateJavascript("window.capOrbite && capOrbite.sleep && (capOrbite.sleep(), 1)", x -> {
+            if (away && web != null) web.onPause();
+        });
         super.onPause();
     }
 
     @Override
     protected void onResume() {
         super.onResume();
+        away = false;
+        Rappels.clear(this);
         if (web == null) return;
         web.onResume();
+        web.evaluateJavascript("window.capOrbite && capOrbite.wake && (capOrbite.wake(), 1)", null);
         // au retour dans le jeu : enregistrer la partie puis passer à la nouvelle version,
         // sauf pendant un lancement
         if (ready) web.evaluateJavascript("!!(window.capOrbite && !capOrbite.flight && (capOrbite.save(), true))", ok -> {

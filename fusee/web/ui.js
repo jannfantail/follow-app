@@ -1,6 +1,6 @@
 {
 const $ = id => document.getElementById(id), KEY = 'cap-orbite-v1', DAY = 2000;
-let tab = 'base', speed = 1, acc = 0, flight = null, down = false, dirty = true, last = {}, muted = false, sub = 'tech', bsub = 'jeu', osub = 'sat', usub = 'ch';
+let tab = 'base', speed = 1, acc = 0, flight = null, down = false, dirty = true, last = {}, muted = false, sub = 'tech', bsub = 'jeu', owed = 0, osub = 'sat', usub = 'ch';
 
 const esc = s => String(s).replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
 
@@ -11,11 +11,13 @@ const ACCS = [['Rouge', '#d5361c', '#7d1c0c', '#ff7a5c'], ['Turquoise', '#1b8ea3
 const LOGOS = [['Planète', a => `<circle r="2.2" fill="${a}"/><path d="M-3.2 1.4q3-4 6-2.4" stroke="#0f3b46" stroke-width=".7" fill="none"/>`], ['Étoile', a => `<path d="M0-3.200l.9 2.100 2.300.200-1.700 1.500.5 2.300L0 1.700l-2 1.200.5-2.300-1.700-1.500 2.300-.200z" fill="${a}"/>`], ['Montagne', a => `<path d="M-3.400 2.400L-.6-2.400l1.500 2.300.9-1.200 1.900 3.700z" fill="${a}"/><path d="M-1.300-1.200l.7-1.200.8 1.200-.8.500z" fill="#fff"/>`], ['Gypaète', a => `<path d="M-3.600-1.300q2.200-.6 3.600 1.300 1.400-1.900 3.600-1.300-1.700.9-2.200 2.300L.5 1.200 0 2.900l-.5-1.700-.9-.2q-.5-1.400-2.200-2.300z" fill="${a}"/>`]];
 const brand = () => (G.s && G.s.brand) || { n: 'Cap Orbite', skin: 0, acc: 0, logo: 0 };
 const SHAPES = { // demi-largeur, hauteur totale, hauteur du premier étage, couleur
-  moineau: [6, 96, 58, '#f7f7f4'], faucon: [7, 140, 88, '#f7f7f4'], lourd: [7, 140, 88, '#f7f7f4'], condor: [13, 160, 92, '#c4d0d2'],
+  moineau: [6, 96, 58, '#f7f7f4'], faucon: [7, 140, 88, '#f7f7f4'], lourd: [7, 140, 88, '#f7f7f4'], condor: [13, 160, 92, '#c4d0d2'], titan: [17, 164, 94, '#c4d0d2'],
+  get perso() { const d = G.s ? G.s.design : DESIGN, [w, h, b] = [[5.5, 104, 62], [7, 130, 80], [8.5, 150, 93], [10, 160, 99]][d.size]; return [d.side ? w * .8 : w, h, b]; }, get perso1() { return this.perso; },
 };
+const steely = id => id === 'condor' || id === 'titan', twin = id => id === 'lourd' || (id === 'perso' && !!G.s && !!G.s.design.side), broad = id => steely(id) || twin(id);
 function rocketArt(id, part) {
-  const [w, H, B, col] = SHAPES[id], c = 40, wide = id === 'lourd' || id === 'condor';
-  const y0 = 170 - H, yb = 170 - B, steel = id === 'condor', bd = brand(), sk = SKINS[bd.skin], ac = ACCS[bd.acc];
+  const [w, H, B, col] = SHAPES[id], c = 40, wide = broad(id);
+  const y0 = 170 - H, yb = 170 - B, steel = steely(id), bd = brand(), sk = SKINS[bd.skin], ac = ACCS[bd.acc];
   const defs = `<defs>
     <linearGradient id="gw">${sk[1].map((q, i) => `<stop offset="${[0, .16, .42, .78, .93, 1][i]}" stop-color="${q}"/>`).join('')}</linearGradient>
     <linearGradient id="gs"><stop offset="0" stop-color="#8c9a9d"/><stop offset=".13" stop-color="#f4f8f8"/><stop offset=".24" stop-color="#b9c6c8"/><stop offset=".4" stop-color="#dfe7e8"/><stop offset=".7" stop-color="#7c8d91"/><stop offset=".9" stop-color="#46585d"/><stop offset="1" stop-color="#8b7468"/></linearGradient>
@@ -35,7 +37,7 @@ function rocketArt(id, part) {
   const sign = `<text transform="translate(${c + (steel ? w * .2 : w * .32)} ${yb + (165 - yb) * .54}) rotate(-90)" font-family="Barlow Condensed,Roboto Condensed,sans-serif-condensed,sans-serif" font-weight="700" font-size="${steel ? 8 : w * .95}" text-anchor="middle" ${bd.n.length > 9 ? `textLength="${(165 - yb) * .66}" lengthAdjust="spacingAndGlyphs"` : ''} fill="${steel ? '#0f3b46' : sk[2]}" fill-opacity=".85">${esc(bd.n)}</text>`;
   if (part !== 'up') {
     s += boost(c) + sign;
-    if (id === 'lourd') for (const x of [c - 16, c + 16]) s += boost(x) + `<path d="M${x - w} ${yb}q1-14 ${w}-17 ${w - 1} 3 ${w} 17z" fill="${skin}"/>`;
+    if (twin(id)) for (const x of [c - 2 * w - 2, c + 2 * w + 2]) s += boost(x) + `<path d="M${x - w} ${yb}q1-14 ${w}-17 ${w - 1} 3 ${w} 17z" fill="${skin}"/>`;
   }
   if (part !== 'boost') {
     s += body(c, y0 + 22, yb);
@@ -62,6 +64,9 @@ const SART = {
   mars: `<path d="M2 56h60v6H2z" fill="#b8482d"/><path d="M8 56a24 26 0 0 1 48 0z" fill="url(#sw)"/><path d="M12 43h40M18 35h28M20 56q2-18 12-26M44 56q-2-18-12-26" stroke="#33484d" stroke-opacity=".35" stroke-width=".7" fill="none"/><path d="M36 31a24 26 0 0 1 20 25H42z" fill="#0c2a31" opacity=".2"/><path d="M27 56V44a5 5 0 0 1 10 0v12z" fill="#33484d"/><circle cx="18" cy="47" r="3.5" fill="#2a9fb0"/><circle cx="46" cy="47" r="3.5" fill="#2a9fb0"/><path d="M32 30V16l8 3-8 3" fill="#e23d22" stroke="#33484d"/>`,
 };
 Object.assign(SART, {
+  mineur: `<path d="M18 38L6 58M46 38l12 20M2 59h9M53 59h9" stroke="#33484d" stroke-width="3"/><path d="M29 40h6l-1 18-2 5-2-5z" fill="#53676c"/><path d="M28 46l8 3M28 51l7 3" stroke="#c9d6d6" stroke-width="1.4"/><path d="M14 22h36l3 17H11z" fill="url(#sf)"/><path d="M24 22l-2 17M34 22v17M43 22l3 17M13 31h38" stroke="#6b3d14" stroke-width=".7"/><path d="M20 10h24l4 12H16z" fill="url(#sw)"/><path d="M36 10h8l4 12H37z" fill="#0c2a31" opacity=".25"/><path d="M22 13h9v5h-10z" fill="#2a9fb0"/><path d="M15 26h34" stroke="#e23d22" stroke-width="2.4"/>` + pan(1, 12, 13, 9) + pan(50, 12, 13, 9),
+  sonde: `<path d="M8 40h48" stroke="#33484d" stroke-width="2"/>` + pan(1, 35, 17, 11) + pan(46, 35, 17, 11) + `<path d="M32 44v17M32 50l9 9" stroke="#8c9a9d" stroke-width="1.6"/>` + foil(24, 30, 16, 17) + `<path d="M24 30h16v17H24z" fill="none" stroke="#6b3d14" stroke-width=".7"/><circle cx="32" cy="39" r="4" fill="#23363b"/><circle cx="32" cy="39" r="2.4" fill="#7fd6e6"/>` + dish(32, 14, 16),
+  anneau: `<path d="M12 54L52 12" stroke="#33484d" stroke-width="2.4"/><path d="M6 50l12 12M48 6l12 12" stroke="#4c6066" stroke-width="7"/><ellipse cx="32" cy="33" rx="25" ry="7" fill="none" stroke="#e0b04a" stroke-width="2.4" transform="rotate(-20 32 33)"/><path d="M22 22h20l5 11-5 11H22l-5-11z" fill="url(#sw)"/><path d="M36 22h6l5 11-5 11h-6z" fill="#0c2a31" opacity=".28"/><circle cx="29" cy="33" r="6.500" fill="#23363b"/><circle cx="29" cy="33" r="4.400" fill="#2a9fb0"/><circle cx="27.500" cy="31.500" r="1.300" fill="#fff"/><path d="M20 26h20" stroke="#e23d22" stroke-width="1.800"/>`,
   capsule: `<path d="M24 10h16l3 6H21z" fill="#33484d"/><path d="M21 16h22l11 32H10z" fill="url(#sw)"/><path d="M36 16h7l11 32H41z" fill="#0c2a31" opacity=".2"/><path d="M17 28h30M14 38h36" stroke="#0f3b46" stroke-opacity=".35" stroke-width=".7"/><path d="M9 48h46q-3 8-23 8T9 48z" fill="#4a2f26"/><path d="M12 50h40" stroke="#c9722e" stroke-width="1.4"/><circle cx="25" cy="31" r="4.6" fill="#33484d"/><circle cx="25" cy="31" r="3.3" fill="#7fd6e6"/><circle cx="39" cy="31" r="4.6" fill="#33484d"/><circle cx="39" cy="31" r="3.3" fill="#7fd6e6"/><path d="M28 40h8v7h-8z" fill="none" stroke="#33484d" stroke-width="1"/><path d="M15 43h34" stroke="#e23d22" stroke-width="2"/>`,
   coeur: `<rect x="8" y="20" width="48" height="24" rx="6" fill="url(#sw)"/><path d="M8 36h48v2q0 6-6 6H14q-6 0-6-6z" fill="#0c2a31" opacity=".3"/><path d="M16 20v24M26 20v24M38 20v24M48 20v24" stroke="#0f3b46" stroke-opacity=".35" stroke-width=".8"/><path d="M26 12h12v8H26zM26 44h12v8H26zM1 27h7v10H1zM56 27h7v10h-7z" fill="#53676c" stroke="#23363b" stroke-width=".8"/><circle cx="21" cy="30" r="3" fill="#7fd6e6" stroke="#33484d"/><circle cx="32" cy="30" r="3" fill="#ffd98c" stroke="#33484d"/><circle cx="43" cy="30" r="3" fill="#7fd6e6" stroke="#33484d"/><path d="M10 25h44" stroke="#e23d22" stroke-width="1.6"/>`,
   labom: `<rect x="6" y="21" width="52" height="22" rx="4" fill="url(#sf)"/><rect x="14" y="19" width="36" height="26" rx="4" fill="url(#sw)"/><path d="M14 38h36v3q0 4-4 4H18q-4 0-4-4z" fill="#0c2a31" opacity=".28"/><path d="M24 19v26M40 19v26" stroke="#0f3b46" stroke-opacity=".35" stroke-width=".8"/><path d="M29 25h6M31 25v5l-5 9h12l-5-9v-5" fill="#7fd6e6" stroke="#33484d" stroke-width="1.2"/><path d="M1 28h6v8H1zM57 28h6v8h-6z" fill="#53676c"/>`,
@@ -83,7 +88,7 @@ const face = a => { const h = [['#ffdf9c', '#c9722e'], ['#a9ecf4', '#1d7f96'], [
 const satArt = f => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="128" height="128" aria-hidden="true"><defs><linearGradient id="sf" x2="1" y2="1"><stop offset="0" stop-color="#ffe49a"/><stop offset=".35" stop-color="#e0a03c"/><stop offset=".6" stop-color="#f6cf78"/><stop offset="1" stop-color="#8d4f16"/></linearGradient><linearGradient id="sp" x2="1" y2="1"><stop offset="0" stop-color="#2d86a8"/><stop offset=".5" stop-color="#123f66"/><stop offset="1" stop-color="#0b2742"/></linearGradient><linearGradient id="sw"><stop offset="0" stop-color="#fff"/><stop offset=".45" stop-color="#e8ecea"/><stop offset="1" stop-color="#83969a"/></linearGradient></defs>${SART[f]}</svg>`;
 const img = {}, toImg = (k, s) => { const i = new Image(); if (img[k]) i.onload = () => { img[k] = i; }; else img[k] = i; i.src = 'data:image/svg+xml,' + encodeURIComponent(s); };
 let painted = ''; // l'ancienne image reste affichée jusqu'à ce que la nouvelle soit prête
-function paint() { const k = JSON.stringify(brand()); if (k === painted) return; painted = k; for (const r in ROCKETS) for (const p of ['full', 'boost', 'up']) toImg(r + p, rocketArt(r, p)); }
+function paint() { const k = JSON.stringify([brand(), G.s && G.s.design]); if (k === painted) return; painted = k; for (const r in ROCKETS) for (const p of ['full', 'boost', 'up']) toImg(r + p, rocketArt(r, p)); toImg('perso1boost', rocketArt('perso1', 'boost')); }
 paint();
 for (const f in SATS) toImg(f, satArt(f));
 
@@ -99,8 +104,26 @@ function upg(b) {
 }
 const PAGES = {
   base() {
-    const todo = G.s.finds.length, seg = [['jeu', 'Mission'], ['fin', 'Argent'], ['riv', 'Rivaux'], ['opt', 'Options']].map(([i, n]) => `<button class="b ${bsub === i ? '' : 'alt'}" data-a="bsub" data-v="${i}" aria-pressed="${bsub === i}">${n}${i === 'fin' && todo ? ` (${todo})` : ''}</button>`).join('');
-    return `<div class="seg">${seg}</div>` + (bsub === 'fin' ? PAGES.argent() : bsub === 'riv' ? PAGES.rivaux() : bsub === 'opt' ? PAGES.options() : PAGES.mission());
+    const todo = G.s.finds.length, seg = [['jeu', 'Mission'], ['fin', 'Argent'], ['riv', 'Rivaux'], ['mus', 'Musée'], ['opt', 'Options']].map(([i, n]) => `<button class="b ${bsub === i ? '' : 'alt'}" data-a="bsub" data-v="${i}" aria-pressed="${bsub === i}">${n}${i === 'fin' && todo ? '<i></i>' : ''}</button>`).join('');
+    return `<div class="seg five">${seg}</div>` + (bsub === 'fin' ? PAGES.argent() : bsub === 'riv' ? PAGES.rivaux() : bsub === 'mus' ? PAGES.musee() : bsub === 'opt' ? PAGES.options() : PAGES.mission());
+  },
+  musee() {
+    const s = G.s, F = Object.keys(ROCKETS).filter(i => s.st.fly[i]), n = Object.keys(s.ach).length, all = Object.keys(ACHS).length;
+    let h = `<h2>Musée</h2>` + (F.length ? F.map(i => { const v = s.st.fly[i], g = s.st.good && s.st.good[i], d = s.st.first && s.st.first[i]; return row(rocketArt(i), ROCKETS[i].n, `${v} vol${v > 1 ? 's' : ''}${g ? `, ${g} réussi${g > 1 ? 's' : ''} depuis la 1.8` : ''}${d ? `<br>Premier vol au jour ${d}` : ''}`); }).join('') + `<p style="margin:12px 0">${btn('hall', '', 'Visiter le hall', 0, 'alt big')}</p>` : '<p class="p">Chaque modèle de fusée entre au musée après son premier vol.</p>');
+    return h + `<h2>Médailles (${n} sur ${all})</h2>${bar(n / all)}<div class="medals">${Object.entries(ACHS).map(([i, [t, d]]) => `<div class="${s.ach[i] ? 'on' : ''}"><svg viewBox="0 0 40 46" aria-hidden="true"><path d="M12 2h16l-4 14h-8z" fill="${s.ach[i] ? ACCENT() : '#b8c4c4'}"/><circle cx="20" cy="29" r="14" fill="${s.ach[i] ? '#e0b04a' : '#cfd8d8'}"/><circle cx="20" cy="29" r="10.500" fill="${s.ach[i] ? '#ffe39a' : '#e4eaea'}"/><path d="M20 21.500l2.300 4.900 5.300.6-3.900 3.700 1 5.300-4.700-2.600-4.700 2.600 1-5.300-3.900-3.700 5.300-.6z" fill="${s.ach[i] ? '#b57a1c' : '#b8c4c4'}"/></svg><b>${t}</b><span>${d}</span></div>`).join('')}</div>`;
+  },
+  plan() {
+    const s = G.s, R = ROCKETS.perso, d = s.design; if (!s.tech.bureau) return `<h2>Bureau d’études</h2><p class="p">Recherchez « ${TECHS.bureau.n} » pour dessiner votre propre fusée.</p>`;
+    const busy = G.busy(), pick = (k, t) => `<h2>${t}</h2><div class="seg plan">${PLANS[k].map((x, i) => { const no = x.tech && !s.tech[x.tech]; return `<button class="b ${d[k] === i ? '' : 'alt'}" data-a="plot" data-v="${k}:${i}" aria-pressed="${d[k] === i}" ${busy && d[k] !== i || no ? 'disabled' : ''}>${x.n}</button>`; }).join('')}</div>`;
+    return `<h2>${esc(R.n)}</h2><div class="draft">${rocketArt('perso')}<div><div class="kv" style="grid-template-columns:1fr 1fr;margin:0"><div><b>${dec(G.cap('perso'))} t</b><span>orbite basse</span></div><div><b>${dec(G.reach('perso', 'geo'))} t</b><span>géostationnaire</span></div><div><b>${fmt(R.cost)}</b><span>${R.days} jours</span></div><div><b>${Math.round(R.rel * 100)} %</b><span>fiabilité de base</span></div></div><p class="p" style="margin-top:8px">${t0(R.t)} t de ${R.fuel === 'k' ? 'kérosène' : 'méthane'} par vol. Premier étage récupérable.</p></div></div>`
+      + (busy ? `<p class="bad" style="margin-top:10px">Une ${esc(R.n)} est déjà construite ou en chantier. Lancez-la avant de changer le plan.</p>` : '') + pick('size', 'Taille') + pick('eng', 'Moteurs') + `<p class="p">${PLANS.eng[d.eng].d}${s.tech.metha ? '' : '. Le méthane demande la filière méthane'}</p>` + pick('side', 'Propulseurs d’appoint') + pick('stage', 'Étages') + '<p class="p">Un troisième étage ajoute 35 % de charge au-delà de l’orbite basse.</p><h2>Banc d’essai</h2>'
+      + row('', `Essai des moteurs${dots(d.test)}`, `Chaque essai réussi ajoute 2 points de fiabilité. Changer le plan remet les essais à zéro.`, d.test > 2 ? '<b class="good">Complet</b>' : btn('bench', '', 'Tester<br>' + fmt(G.benchCost()), s.money < G.benchCost())) + row('', 'Nom', 'Il s’affiche partout dans le jeu', btn('rname', '', 'Renommer', 0, 'alt')) + `<p style="margin-top:12px">${btn('tab', 'usine', 'La produire à l’usine', 0, 'big')}</p>`;
+  },
+  mondes() {
+    const s = G.s, n = f => s.orbit.filter(o => o.f === f).length, P = G.orePrice(), up = G.orePrice(s.day + 3) > P; let h = PAGES.colonie() + '<h2>Au-delà de Mars</h2>';
+    h += [['mineur', 'Ceinture d’astéroïdes', 'Des minerais rares à revendre'], ['sonde', 'Jupiter', 'Une planète géante, 1 300 fois la Terre'], ['anneau', 'Saturne', 'Le bout du voyage']].map(([f, t, d]) => row(satArt(f), t, s.st.sat[f] ? `${n(f)} ${SATS[f].n.toLowerCase()} en service<br>${f === 'mineur' ? `+${dec(n(f) * .7 * G.boost(f))} t de minerais` : `+${fmt(G.rev(f) * n(f))} et +${dec(G.sciOf(f) * n(f))} recherche`} par jour` : `${d}<br>${s.tech[SATS[f].tech] ? `À produire à l’usine, ${dec(SATS[f].t)} t` : `Recherche : ${TECHS[SATS[f].tech].n}`}`, s.st.sat[f] && f !== 'mineur' ? btn('vfar', f, 'Voir', 0, 'alt') : '')).join('');
+    if (s.st.sat.mineur) h += '<h2>Minerais</h2>' + row('', `${dec(Math.floor(s.ore * 10) / 10)} t en stock`, `Cours du jour : ${dec(P)} M$ la tonne, <span class="${up ? 'good' : 'bad'}">${up ? 'en hausse' : 'en baisse'}</span>`, btn('ore', '', `Vendre<br>${fmt(Math.floor(s.ore) * P)}`, s.ore < 1));
+    return h;
   },
   rivaux() {
     const s = G.s, L = [...G.rivals(), { n: s.brand.n, c: ACCENT(), p: G.score(), moon: !!s.st.sat.lune, mars: !!s.st.sat.mars, me: 1 }].sort((a, b) => b.p - a.p), top = Math.max(1, L[0].p), r = s.riv || {}, who = x => x === 'vous' ? 'vous' : esc(x), wait = r.next > s.day ? r.next - s.day : 0;
@@ -137,13 +160,14 @@ const PAGES = {
       + (old ? row('', 'Partie précédente', `Jour ${old.day}, ${fmt(old.money)} en caisse. Elle prendra la place de la partie en cours, que vous pourrez reprendre de la même façon.`, btn('swap', '', 'Reprendre', 0, 'alt')) : '')
       + row('', 'Sauvegarde', 'Un code pour garder votre partie ou la passer sur un autre téléphone.', btn('save', '', 'Copier ou charger', 0, 'alt'))
       + `<h2>Votre entreprise</h2><div class="r">${rocketArt('faucon')}<div><h3>${esc(bd.n)}</h3><div class="p">Le nom et les couleurs apparaissent sur vos fusées, dans la base et les cinématiques.</div></div><div>${btn('name', '', 'Renommer', 0, 'alt')}</div></div>` + row('', 'Fuselage', '', sw('skin', SKINS, 'Couleur du fuselage')) + row('', 'Couleur vive', '', sw('acc', ACCS, 'Couleur vive')) + row('', 'Emblème', '', sw('logo', LOGOS, 'Emblème'))
-      + '<h2>Réglages</h2>' + row('', 'Cinématiques', G.s.cine === 'court' ? 'Courtes' : 'Longues', btn('cine', '', 'Changer', 0, 'alt')) + row('', 'Son', muted ? 'Coupé' : 'Activé', btn('mute', '', muted ? 'Activer' : 'Couper', 0, 'alt')) + row('', 'Intro', 'La cinématique d’ouverture', btn('intro', '', 'Revoir', 0, 'alt'))
+      + `<h2>Difficulté</h2><div class="seg">${Object.entries(MODES).map(([i, x]) => `<button class="b ${G.s.mode === i ? '' : 'alt'}" data-a="mode" data-v="${i}" aria-pressed="${G.s.mode === i}">${x.n}</button>`).join('')}</div><p class="p">${G.mode().d} Hors ligne : ${G.mode().away} jours au plus, un jour toutes les ${AWAY_MIN} minutes.</p>`
+      + '<h2>Réglages</h2>' + (droid ? row('', 'Rappels sur le téléphone', 'Fusée prête, équipage de retour, contrat urgent. Jamais entre 21 h et 8 h.', `<button class="b ${G.s.pref.notif ? '' : 'alt'}" data-a="notif" aria-pressed="${!!G.s.pref.notif}">${G.s.pref.notif ? 'Activés' : 'Activer'}</button>`) : '') + row('', 'Visite guidée', 'Les premiers pas, étape par étape', btn('tour', '', 'Revoir', 0, 'alt')) + row('', 'Cinématiques', G.s.cine === 'court' ? 'Courtes' : 'Longues', btn('cine', '', 'Changer', 0, 'alt')) + row('', 'Son', muted ? 'Coupé' : 'Activé', btn('mute', '', muted ? 'Activer' : 'Couper', 0, 'alt')) + row('', 'Intro', 'La cinématique d’ouverture', btn('intro', '', 'Revoir', 0, 'alt'))
       + `<p class="p" style="margin-top:12px">Cap Orbite ${meta('version')}</p>`;
   },
   argent() {
     const s = G.s, line = (n, v) => v ? `<span>${n} : ${v > 0 ? '+' : '−'}${fmt(Math.abs(v))}</span><br>` : '';
     let h = `<h2>Chaque jour</h2><div class="kv"><div><b>${dec(G.income())}</b><span>M$ gagnés</span></div><div><b>${dec(G.upkeep() + G.interest())}</b><span>M$ de frais</span></div><div><b>${Math.round(s.rep)} / 100</b><span>réputation</span></div></div>`;
-    h += `<p class="p">${line('Satellites et constellations', G.satRev())}${line('Brevets et licences', G.royal())}${line('Visites et boutique', G.val('visite'))}${line('Station', G.staRev())}${line('Colonie martienne', G.colRev())}${line('Ateliers', G.partRev())}${line('Entretien et salaires', -G.upkeep())}${line('Intérêts', -G.interest())}</p>`;
+    h += `<p class="p">${line('Satellites et constellations', G.satRev())}${line('Brevets et licences', G.royal())}${line('Visites et boutique', G.val('visite') * G.spot().vis)}${line('Station', G.staRev())}${line('Colonie martienne', G.colRev())}${line('Ateliers', G.partRev())}${line('Entretien et salaires', -G.upkeep())}${line('Intérêts', -G.interest())}</p>`;
     if (G.broke()) h += row('', 'Plan de sauvetage', 'Un investisseur remet 40 M$ en caisse et réduit la dette bancaire à 80 M$. Vous perdez 10 points de réputation.', btn('rescue', '', 'Accepter', 0, 'hot'));
     const c = BUILD.visite.c[s.lvl.visite], nx = BUILD.visite.v[s.lvl.visite + 1];
     h += '<h2>Ouvrir au public</h2>' + row('', 'Visites et boutique', `${s.lvl.visite ? `+${fmt(G.val('visite'))} par jour` : 'Le public paie pour voir la base'}${c ? `, puis +${fmt(nx)}` : ' (maximum)'}`, c ? btn('upg', 'visite', fmt(c), s.money < c) : '<b class="good">Complet</b>');
@@ -158,6 +182,7 @@ const PAGES = {
   mission() {
     const s = G.s, g = GOALS[s.goal]; let h = '';
     if (g) { const [a, b] = g.g(s); h += `<section class="goal"><div class="p">Objectif ${s.goal + 1} sur ${GOALS.length}</div><h2 style="margin:2px 0 4px">${g.n}</h2><div class="p">${g.h}</div>${b > 1 ? bar(a / b) : ''}<div class="p" style="margin-top:6px">Récompense : ${fmt(g.m)}${g.s ? `, ${g.s} recherche` : ''}</div></section>`; }
+    if (s.sos) { const q = SOS[s.sos.k]; h += `<section class="ev"><h2 style="margin:0 0 4px">${q.n}</h2><div class="p">${q.d} Il reste ${s.sos.left} j. Prime : ${fmt(s.sos.pay)}, moitié plus si l’amarrage est parfait.</div><div class="row" style="margin-top:10px">${btn('rescue2', '', s.sats.capsule ? 'Préparer le sauvetage' : 'Il faut une capsule : voir l’usine')}${btn('ddrill', s.sos.k, 'S’entraîner', 0, 'alt')}</div></section>`; }
     if (s.ev) { const e = EVENTS[s.ev.k]; h += `<section class="ev"><h2 style="margin:0 0 4px">${e.n}</h2><div class="p">${e.d} Réponse sous ${s.ev.left} j.</div><div class="row" style="margin-top:10px">${e.o.map((o, i) => { const q = G.evCost(o); return btn('ev', i, o.t + (q ? '<br>' + fmt(q) : ''), s.money < q, i ? 'alt' : ''); }).join('')}</div></section>`; }
     if (s.jobs.length) h += '<h2>Contrats en cours</h2>' + s.jobs.map(j => row(satArt(j.f), SATS[j.f].n, `${esc(j.who)}<br><span class="${j.left < 20 ? 'bad' : ''}">${j.left} jours restants</span>, ${s.sats[j.f] ? 'satellite prêt' : s.lines.some(l => l.id === j.f) ? 'satellite en fabrication' : 'satellite à fabriquer'}`, `<b class="num" style="font-size:20px">${fmt(j.pay)}</b>`)).join('');
     h += '<h2>Offres des clients</h2>' + (s.offers.map(o => row(satArt(o.f), SATS[o.f].n, `${esc(o.who)}<br>${fmt(o.pay)}, dont 25 % à la signature. À lancer sous ${o.days} jours.`, btn('sign', o.i, 'Signer', s.jobs.length >= 4))).join('') || '<p class="p">Une nouvelle offre arrive dans quelques jours.</p>');
@@ -189,9 +214,9 @@ const PAGES = {
     h += s.fix.map(x => row(rocketArt(x.id, x.neuf === 'vaisseau' ? 'boost' : x.neuf === 'booster' ? 'up' : ROCKETS[x.id].ship ? undefined : 'boost'), `Révision ${ROCKETS[x.id].n}`, (x.neuf ? `Avec ${x.neuf} neuf. ` : '') + (x.left > 0 ? `Prête dans ${x.left} j, ${fmt(x.pay)} à la sortie` : `Attend ${fmt(x.pay)} pour sortir`))).join('');
     if (!s.lines.length) h += '<p class="p">Rien en fabrication. Lancez une fusée ou un satellite ci-dessous.</p>';
     h += '<h2>Fusées</h2>' + Object.entries(ROCKETS).map(([i, r]) => row(rocketArt(i), `${G.has(r) ? G.ver(i) : r.n}${n(s.rockets.filter(x => x.id === i).length)}`,
-      G.has(r) ? `${r.d}<br>${dec(G.cap(i))} t en orbite basse, ${r.days} j, ${r.t} t de ${r.fuel === 'k' ? 'kérosène' : 'méthane'}` : `À rechercher au labo`, G.has(r) ? make('r', i) : '')).join('');
+      G.has(r) ? `${r.d}<br>${dec(G.cap(i))} t en orbite basse, ${r.days} j, ${r.t} t de ${r.fuel === 'k' ? 'kérosène' : 'méthane'}` : `À rechercher au labo`, G.has(r) ? make('r', i) + (i === 'perso' ? `<p style="margin:6px 0 0">${btn('draw', '', 'Le plan', 0, 'alt')}</p>` : '') : '')).join('');
     h += '<h2>Satellites, par fonction</h2>' + Object.entries(SATS).filter(x => !x[1].kind).map(([i, x]) => row(satArt(i), `${x.n}${n(s.sats[i])}`,
-      G.has(x) ? `${x.d}<br>${dec(x.t)} t, ${ORBITS[x.o].n}, ${x.days} j<br>${[x.rev && '+' + fmt(G.rev(i)), x.sci && '+' + dec(G.sciOf(i)) + ' recherche'].filter(Boolean).join(' et ')} par jour` : 'À rechercher au labo', G.has(x) ? make('s', i) : '')).join('');
+      G.has(x) ? `${x.d}<br>${dec(x.t)} t, ${ORBITS[x.o].n}, ${x.days} j<br>${[x.rev && '+' + fmt(G.rev(i)), x.sci && '+' + dec(G.sciOf(i)) + ' recherche', x.ore && `+${dec(x.ore * G.boost(i))} t de minerais`].filter(Boolean).join(' et ')} par jour` : 'À rechercher au labo', G.has(x) ? make('s', i) : '')).join('');
     h += '<h2>Vols habités, station et colonie</h2>' + (s.tech.equipage ? Object.entries(SATS).filter(x => x[1].kind).map(([i, x]) => row(satArt(i), `${x.n}${n(s.sats[i])}`, G.has(x) ? `${x.d}<br>${dec(x.t)} t, ${ORBITS[x.o].n}, ${x.days} j` : `Recherche : ${TECHS[x.tech].n}`, G.has(x) ? make('s', i) : '')).join('') : `<p class="p">Recherchez « ${TECHS.equipage.n} » au labo.</p>`);
     return h + '<h2>Installations</h2>' + upg('usine');
     function make(k, i) { const q = G.quote(k, i), full0 = (k === 'r' ? ROCKETS : SATS)[i].cost; return btn('mk', k + ':' + i, `Produire<br>${fmt(q.cost)}${q.cost < full0 ? `<br><small>au lieu de ${dec(full0)}</small>` : ''}`, full || s.money < q.cost); }
@@ -216,32 +241,32 @@ const PAGES = {
       return row(satArt(f), SATS[f].n, `${dec(SATS[f].t)} t vers ${ORBITS[SATS[f].o].n}<br>${s.sats[f]} en stock${j ? `, ${j} attendu${j > 1 ? 's' : ''} par un client` : ''}`,
         `<div class="step"><button class="b alt" data-a="less" data-v="${f}" aria-label="Retirer ${SATS[f].n}" ${n ? '' : 'disabled'}>−</button><b>${n}</b><button class="b alt" data-a="more" data-v="${f}" aria-label="Ajouter ${SATS[f].n}" ${n < s.sats[f] ? '' : 'disabled'}>+</button></div>`); }).join('') || '<p class="p">Aucun satellite en stock. Choisissez une fonction à l’usine.</p>';
     const two = (a, k, L) => `<div class="seg" style="margin:10px 0">${L.map(([v, n]) => `<button class="b ${String(s.pref[k]) === v ? '' : 'alt'}" data-a="${a}" data-v="${v}" aria-pressed="${String(s.pref[k]) === v}">${n}</button>`).join('')}</div>`;
-    if (s.load.sats.capsule) h += `<h2>Mission de la capsule</h2>${two('trip', 'trip', [['tour', 'Touristes'], ['sta', 'Station']])}<p class="p">${s.pref.trip === 'sta' ? 'Vos astronautes disponibles rejoignent la station pour 60 jours.' : `${s.tour} touriste${s.tour > 1 ? 's attendent' : ' attend'}, ${fmt(G.fare(p.team && p.team[0]))} la place.`}${p.team && p.team.length ? ` À bord : ${p.team.map(a => esc(a.n)).join(', ')}.` : ''}</p>`;
+    if (s.load.sats.capsule) h += `<h2>Mission de la capsule</h2>${two('trip', 'trip', [['tour', 'Touristes'], ['sta', 'Station'], ...(s.sos || s.pref.trip === 'sos' ? [['sos', 'Sauvetage']] : [])])}<p class="p">${s.pref.trip === 'sos' ? (s.sos ? `${SOS[s.sos.k].n} : ${fmt(s.sos.pay)}. Vous piloterez l’amarrage au doigt.` : 'Aucun appel à l’aide en ce moment.') : s.pref.trip === 'sta' ? 'Vos astronautes disponibles rejoignent la station pour 60 jours.' : `${s.tour} touriste${s.tour > 1 ? 's attendent' : ' attend'}, ${fmt(G.fare(p.team && p.team[0]))} la place.`}${p.team && p.team.length ? ` À bord : ${p.team.map(a => esc(a.n)).join(', ')}.` : ''}</p>`;
     if (p.r && p.R.re && s.tech.recup) h += `<h2>Atterrissage</h2>${two('hand', 'hand', [['false', 'Automatique'], ['true', 'Au doigt']])}<p class="p">${s.pref.hand ? 'Vous freinez vous-même en maintenant le doigt. Un contact très doux donne une révision à moitié prix. « Passer » rend la main au pilote automatique.' : `${Math.round(G.back(p.r.id) * 100)} % de chances de récupération.`}</p><p style="margin-top:8px">${btn('drill', p.r.id, 'S’entraîner, sans risque', 0, 'alt')}</p>`;
     if (p.r) {
       h += `<div class="kv"><div><b class="${p.mass > p.cap ? 'bad' : ''}">${dec(p.mass)} / ${dec(p.cap)} t</b><span>vers ${ORBITS[p.orb].n}</span></div><div><b>${t0(s.fuel[p.R.fuel])} / ${p.R.t} t</b><span>de ${p.R.fuel === 'k' ? 'kérosène' : 'méthane'}</span></div><div><b>${Math.round(p.p * 100)} %</b><span>de réussite</span></div></div>${bar(p.mass / p.cap)}`;
       h += row('', WEATHER[s.wx].n, s.wx === 'vent' ? 'Le vent retire 8 points de réussite.' : s.wx === 'orage' ? 'La météo change tous les 3 jours.' : 'Bonnes conditions de tir.');
       h += row('', 'Assurance', `${fmt(p.ins)}, rembourse 80 % en cas d’échec.`, `<button class="b alt" data-a="ins" aria-pressed="${s.load.ins}">${s.load.ins ? 'Assuré' : 'Assurer'}</button>`);
     }
-    h += `<div style="margin-top:16px">${p.e.map(e => `<p class="bad">${e}</p>`).join('')}<p style="margin-top:8px">${btn('go', '', 'Lancer', !p.ok, 'hot big')}</p></div><h2>Installations</h2>${upg('pas')}`;
+    h += `<div style="margin-top:16px">${p.e.map(e => `<p class="bad">${e}</p>`).join('')}<p style="margin-top:8px">${btn('go', '', 'Lancer', !p.ok, 'hot big')}</p></div><h2>Installations</h2>${upg('pas')}<h2>Bases de lancement</h2>` + Object.entries(SITES).map(([i, x]) => { const own = s.sites[i], on = s.site === i; return row('', x.n, x.d, on ? '<b class="good">Ici</b>' : btn('move', i, own ? 'S’installer' : `Ouvrir<br>${fmt(x.c)}`, !own && s.money < x.c, own ? 'alt' : '')); }).join('') + '<p class="p" style="margin-top:10px">Déménager est gratuit entre vos bases et bloque le pas de tir 2 jours.</p>';
     return h;
   },
   orbite() {
-    const seg = [['sat', 'Satellites'], ['crew', 'Équipage'], ['sta', 'Station'], ['col', 'Mars']].map(([i, n]) => `<button class="b ${osub === i ? '' : 'alt'}" data-a="osub" data-v="${i}" aria-pressed="${osub === i}">${n}</button>`).join('');
-    return `<div class="seg">${seg}</div>` + PAGES[{ sat: 'satellites', crew: 'equipage', sta: 'station', col: 'colonie' }[osub]]();
+    const seg = [['sat', 'Satellites'], ['crew', 'Équipage'], ['sta', 'Station'], ['col', 'Mondes']].map(([i, n]) => `<button class="b ${osub === i ? '' : 'alt'}" data-a="osub" data-v="${i}" aria-pressed="${osub === i}">${n}</button>`).join('');
+    return `<div class="seg">${seg}</div>` + PAGES[{ sat: 'satellites', crew: 'equipage', sta: 'station', col: 'mondes' }[osub]]();
   },
   satellites() {
     const s = G.s, g = {}; for (const o of s.orbit) (g[o.f] = g[o.f] || []).push(o);
     let h = `<h2>Satellites en service</h2><div class="kv"><div><b>${s.orbit.length}</b><span>actifs</span></div><div><b>${dec(G.satRev())}</b><span>M$ par jour</span></div><div><b>${s.st.ok} / ${s.st.launch}</b><span>tirs réussis</span></div></div>`;
-    h += Object.keys(SATS).filter(f => g[f]).map(f => { const m = Math.min(...g[f].map(o => o.left)); return row(satArt(f), `${SATS[f].n} × ${g[f].length}`, `${SATS[f].rev ? '+' + fmt(G.rev(f) * g[f].length) : '+' + dec(G.sciOf(f) * g[f].length) + ' recherche'} par jour<br>${m < 40 ? '<span class="bad">' : '<span>'}prochaine fin de vie dans ${m} j</span>`); }).join('') || '<p class="p">Rien là-haut pour l’instant. Un satellite lancé sans contrat vous appartient et rapporte chaque jour.</p>';
+    h += Object.keys(SATS).filter(f => g[f]).map(f => { const m = Math.min(...g[f].map(o => o.left)); return row(satArt(f), `${SATS[f].n} × ${g[f].length}`, `${SATS[f].ore ? `+${dec(SATS[f].ore * G.boost(f) * g[f].length)} t de minerais` : SATS[f].rev ? '+' + fmt(G.rev(f) * g[f].length) : '+' + dec(G.sciOf(f) * g[f].length) + ' recherche'} par jour<br>${m < 40 ? '<span class="bad">' : '<span>'}prochaine fin de vie dans ${m} j</span>`); }).join('') || '<p class="p">Rien là-haut pour l’instant. Un satellite lancé sans contrat vous appartient et rapporte chaque jour.</p>';
     h += '<h2>Constellations</h2><p class="p">Dès 3 satellites du même type, les clients s’abonnent : vous touchez un bonus chaque jour et ces satellites s’usent deux fois moins vite.</p>';
     h += Object.keys(NAMES).map(f => { if (!G.has(SATS[f])) return row(satArt(f), `Constellation ${NAMES[f]}`, `${SATS[f].n}, à rechercher au labo`); const k = (g[f] || []).length, l = G.tier(f), nx = CONST[l];
       return row(satArt(f), `Constellation ${NAMES[f]}${dots(l)}`, `${l ? `Abonnements : +${fmt(G.subs(f))} par jour<br>` : ''}${nx ? `${k} sur ${nx[0]} satellites ${SATS[f].n}, puis +${nx[1] * 100} %` : `${k} satellites, bonus maximum de +${CONST[2][1] * 100} %`}`, '', nx ? bar(k / nx[0]) : ''); }).join('');
     return h;
   },
   labo() {
-    const seg = [['tech', 'Recherche'], ['maj', 'Mises à jour']].map(([i, n]) => `<button class="b ${sub === i ? '' : 'alt'}" data-a="sub" data-v="${i}" aria-pressed="${sub === i}">${n}</button>`).join('');
-    return `<div class="seg">${seg}</div>` + (sub === 'maj' ? PAGES.maj() : PAGES.tech());
+    const seg = [['tech', 'Recherche'], ['maj', 'Mises à jour'], ['plan', 'Ma fusée']].map(([i, n]) => `<button class="b ${sub === i ? '' : 'alt'}" data-a="sub" data-v="${i}" aria-pressed="${sub === i}">${n}</button>`).join('');
+    return `<div class="seg">${seg}</div>` + (sub === 'plan' ? PAGES.plan() : sub === 'maj' ? PAGES.maj() : PAGES.tech());
   },
   maj() {
     const s = G.s, price = c => `${fmt(c[0])}<br>${c[1]} pts`, no = c => s.money < c[0] || s.sci < c[1];
@@ -271,14 +296,37 @@ function render() {
     const p = document.querySelector('.pick'); if (p) p.scrollLeft = sx;
     if (k && !document.contains(f)) { const e = document.querySelector(`#app [data-a="${k[0]}"]${k[1] !== undefined ? `[data-v="${CSS.escape(k[1])}"]` : ''}`); if (e) e.focus({ preventScroll: true }); }
   }
-  for (const b of $('speed').children) b.setAttribute('aria-pressed', +b.dataset.v === speed);
+  coach(); for (const b of $('speed').children) b.setAttribute('aria-pressed', +b.dataset.v === speed);
 }
 function toast(m) { const d = document.createElement('div'); d.textContent = m; $('toast').append(d); while ($('toast').children.length > 3) $('toast').firstChild.remove(); setTimeout(() => d.remove(), 3600); }
 function dialog(h) { $('dlg').firstElementChild.innerHTML = h; $('dlg').hidden = false; const b = $('dlg').querySelector('button'); if (b) b.focus({ preventScroll: true }); }
+// --- visite guidée : [texte, ce qu'il faut montrer, étape finie ?] ---
+const STEPS = [
+  ['Bienvenue ! Un satellite météo est en fabrication. Ouvrez Usine pour le voir.', 'nav [data-v=usine]', () => tab === 'usine'],
+  ['Le voilà dans les chantiers. Touchez x3 pour accélérer le temps jusqu’à sa sortie.', '#speed [data-v="3"]', s => s.sats.meteo > 0 || s.st.launch > 0],
+  ['Il est prêt ! Ouvrez Tir.', 'nav [data-v=tir]', s => tab === 'tir' || s.st.launch > 0],
+  ['Chargez le satellite avec le bouton +.', '[data-a=more]', s => Object.values(s.load.sats).some(n => n > 0) || s.st.launch > 0],
+  ['Tout est vert ? Touchez Lancer, plus bas. En cas d’orage, patientez.', '[data-a=go]', s => s.st.launch > 0],
+  ['Un contrat paie bien mieux. Dans Base, signez une offre.', 'nav [data-v=base],[data-a=sign]', s => s.jobs.length > 0 || s.st.contracts > 0],
+  ['À l’usine, produisez la fusée et le satellite demandés, puis lancez-les.', 'nav [data-v=usine]', s => s.st.contracts > 0],
+  ['Vos points de recherche débloquent tout le reste. Ouvrez Labo et faites une recherche.', 'nav [data-v=labo]', s => Object.keys(s.tech).length > 0],
+  ['Vous savez tout ! Astuce : Usine > Automatique peut faire le travail répétitif à votre place.', '', () => false]];
+function coach() {
+  const s = G.s; while (STEPS[s.tuto] && STEPS[s.tuto][2](s)) s.tuto++; const q = STEPS[s.tuto]; $('coach').hidden = !q; $('app').classList.toggle('guide', !!q); const end = s.tuto === STEPS.length - 1;
+  put('coach', q ? `<div><small>Visite guidée, étape ${s.tuto + 1} sur ${STEPS.length}</small><br>${q[0]}</div>${btn('skipt', '', end ? 'Terminer' : 'Passer', 0, end ? '' : 'alt')}` : ''); put('hint', q && q[1] ? q[1].split(',').map(x => `#app ${x}`).join() + '{animation:hint 1.2s infinite alternate}' : '');
+}
+// --- absence : la base tourne sans vous, et l'app Android peut vous prévenir ---
+const droid = window.CapAndroid && window.CapAndroid.plan ? window.CapAndroid : null, later = [];
+function sleep() { if (!G.s) return; store(); if (droid) try { const now = new Date(), L = new Map(); if (G.s.pref.notif && speed) for (const [m, a, b] of G.reminders()) { const d = new Date(+now + m * 6e4), h = d.getHours(); if (h >= 21) d.setDate(d.getDate() + 1); if (h >= 21 || h < 8) d.setHours(8, 30, 0, 0); L.set(+d, [Math.round((d - now) / 6e4), a, b]); } droid.plan(JSON.stringify([...L.values()])); } catch (e) { /* facultatif */ } }
+function wake() { const s = G.s; if (!s) return; const now = Date.now(); if (s.at && !s.halt) owed += Math.max(0, now - s.at) / 6e4; s.at = now; }
+function back() {
+  const q = G.away(owed); owed = 0; if (!q) return; dirty = true; store(); const li = [q.ok && `${q.ok} tir${q.ok > 1 ? 's' : ''} réussi${q.ok > 1 ? 's' : ''}`, q.c && `${q.c} contrat${q.c > 1 ? 's' : ''} livré${q.c > 1 ? 's' : ''}`, q.sci >= 1 && `+${t0(q.sci)} recherche`, q.pop > 0 && `+${q.pop} habitants sur Mars`, ...[...new Set(q.log)].map(esc)].filter(Boolean);
+  later.push(`<h2>En votre absence</h2><p>${q.d} jour${q.d > 1 ? 's' : ''} ${q.d > 1 ? 'ont' : 'a'} passé à la base${q.max ? ', le maximum' : ''}. Les échéances des contrats ont attendu.</p><p class="num" style="font-size:40px;font-weight:700;margin:10px 0" ><span class="${q.m < 0 ? 'bad' : 'good'}">${q.m < 0 ? '−' : '+'}${fmt(Math.abs(q.m))}</span></p>${q.m < 0 ? '<p class="p">Votre pilote automatique a investi une partie de la caisse.</p>' : ''}${li.length ? `<ul>${li.map(x => `<li>${x}</li>`).join('')}</ul>` : ''}${btn('close', '', 'Reprendre', 0, 'big')}`);
+}
 const OLD = 'cap-orbite-avant';
 const keep = () => { try { localStorage.setItem(OLD, JSON.stringify(G.s)); } catch (e) { /* stockage indisponible */ } };
 const before = () => { try { const o = JSON.parse(localStorage.getItem(OLD)); return o && o.v === 1 && typeof o.money === 'number' ? o : null; } catch (e) { return null; } };
-const store = () => { try { localStorage.setItem(KEY, JSON.stringify(G.s)); } catch (e) { /* stockage indisponible : le code de sauvegarde reste possible */ } };
+const store = () => { G.s.at = Date.now(); G.s.halt = speed === 0; try { localStorage.setItem(KEY, JSON.stringify(G.s)); } catch (e) { /* stockage indisponible : le code de sauvegarde reste possible */ } };
 
 const ACT = {
   tab(v) { tab = v; $('main').scrollTop = 0; }, speed(v) { speed = +v; },
@@ -293,16 +341,24 @@ const ACT = {
   setname() { const n = $('nm').value.trim().slice(0, 14); if (!n) return; G.s.brand.n = n; $('dlg').hidden = true; },
   drill(v) { let r; play({ make: () => [handShot(v, (ok, top, kmh) => { r = [ok, top, kmh]; })], done() { render(); if (r) dialog(`<h2>${r[1] ? 'Parfait' : r[0] ? 'Bien posé' : 'Trop vite'}</h2><p>Contact à ${r[2]} km/h. ${r[1] ? 'En vrai, la révision coûterait moitié moins cher.' : r[0] ? 'Sous 20 km/h, l’atterrissage est parfait.' : 'Il faut toucher sous 44 km/h. Laissez tomber au début, puis freinez à mi-hauteur.'}</p><div class="row">${btn('drill', v, 'Recommencer')}${btn('close', '', 'Fermer', 0, 'alt')}</div>`); } }); $('dlg').hidden = true; },
   vsta() { play({ make: () => [{ d: 7, fade: 1, f: stationView }], done: render }); }, vcol() { play({ make: () => [{ d: 8, fade: 1, f: colony }], done: render }); },
+  mode(v) { G.s.mode = v; }, plot(v) { const [k, i] = v.split(':'); G.plot(k, +i); }, draw() { tab = 'labo'; sub = 'plan'; $('main').scrollTop = 0; }, move(v) { const own = G.s.sites[v]; if (G.move(v)) toast(own ? `Installation : ${SITES[v].n}` : `Nouvelle base : ${SITES[v].n}`); }, ore() { const m = G.sellOre(); if (m) toast(`Minerais vendus : +${fmt(m)}`); },
+  bench() { const q = G.bench(); if (q) play({ make: () => bench(q.ok), done() { render(); store(); toast(q.ok ? 'Essai réussi : +2 points de fiabilité' : 'Essai raté : 5 points de recherche tout de même'); } }); },
+  rname() { dialog(`<h2>Nom de la fusée</h2><label for="nm">12 caractères au maximum</label><input id="nm" maxlength="12" autocomplete="off" spellcheck="false" value="${esc(G.s.design.n)}"><div class="row">${btn('setrname', '', 'Enregistrer')}${btn('close', '', 'Annuler', 0, 'alt')}</div>`); $('nm').focus(); }, setrname() { const n = $('nm').value.trim().slice(0, 12); if (!n) return; G.s.design.n = n; $('dlg').hidden = true; },
+  hall() { const L = Object.keys(ROCKETS).filter(i => G.s.st.fly[i]); play({ make: () => [{ d: 3 + L.length * 1.8, fade: 1, f: (t, p) => hall(L, t, p) }], done: render }); }, vfar(v) { play({ make: () => [{ d: 8, fade: 1, f: (t, p) => flyby(SATS[v].o, v, t, p) }], done: render }); },
+  rescue2() { $('main').scrollTop = 0; if (!G.s.sats.capsule) { tab = 'usine'; usub = 'ch'; return; } G.s.pref.trip = 'sos'; tab = 'tir'; const R = G.s.rockets.filter(r => G.lifts(r.id, 'capsule')).sort((a, b) => ROCKETS[a.id].cap - ROCKETS[b.id].cap)[0]; if (R) G.s.load.u = R.u; G.s.load.sats = { capsule: 1 }; },
+  ddrill(v) { let r; play({ make: () => [dockShot(v, d => { r = d; })], done() { render(); if (r !== undefined) dialog(`<h2>${['Presque', 'Amarrage réussi', 'Amarrage parfait'][r]}</h2><p>${['Touchez du côté où se trouve la cible, par petites pressions, puis laissez glisser.', 'Encore plus au centre et la prime augmente de moitié.', 'En vrai, la prime augmente de moitié.'][r]}</p><div class="row">${btn('ddrill', v, 'Recommencer')}${btn('close', '', 'Fermer', 0, 'alt')}</div>`); } }); $('dlg').hidden = true; },
+  tour() { G.s.tuto = 0; tab = 'base'; bsub = 'jeu'; $('main').scrollTop = 0; }, skipt() { G.s.tuto = -1; }, notif() { const p = G.s.pref; p.notif = !p.notif; if (p.notif) try { droid.ask(); } catch (e) { /* ancienne app */ } },
   borrow: () => G.borrow(), repay: () => G.repay(), rescue: () => G.rescue(),
   rk(v) { G.s.load.u = +v; }, more(v) { const l = G.s.load.sats; l[v] = Math.min(G.s.sats[v], (l[v] || 0) + 1); }, less(v) { const l = G.s.load.sats; l[v] = Math.max(0, (l[v] || 0) - 1); },
   ins() { G.s.load.ins = !G.s.load.ins; }, go: launch, intro, cine() { G.s.cine = G.s.cine === 'court' ? 'long' : 'court'; }, mute() { muted = !muted; }, close() { $('dlg').hidden = true; },
-  ask0() { dialog(`<h2>Recommencer à zéro ?</h2><p>Vos fusées, satellites et recherches repartent du début. La partie du jour ${G.s.day} reste gardée dans Options tant que vous n’en recommencez pas une autre.</p><div class="row">${btn('close', '', 'Continuer ma partie', 0, 'alt')}${btn('wipe', '', 'Recommencer', 0, 'hot')}</div>`); },
-  wipe() { keep(); $('dlg').hidden = true; G.s = G.fresh(); bsub = 'jeu'; tab = 'base'; $('main').scrollTop = 0; store(); toast('Nouvelle partie'); intro(); },
-  swap() { const o = before(); if (!o) return; keep(); if (G.load(o)) { bsub = 'jeu'; $('main').scrollTop = 0; store(); toast(`Retour au jour ${G.s.day}`); } },
+  ask0() { dialog(`<h2>Recommencer à zéro ?</h2><p>Vos fusées, satellites et recherches repartent du début. La partie du jour ${G.s.day} reste gardée dans Options tant que vous n’en recommencez pas une autre. Choisissez la difficulté :</p>${Object.entries(MODES).map(([i, x]) => row('', x.n, x.d, btn('wipe', i, 'Commencer', 0, i === 'normal' ? 'hot' : 'alt'))).join('')}<p style="margin-top:14px">${btn('close', '', 'Continuer ma partie', 0, 'big')}</p>`); },
+  wipe(v) { keep(); $('dlg').hidden = true; G.s = G.fresh(MODES[v] ? v : 'normal'); bsub = 'jeu'; tab = 'base'; $('main').scrollTop = 0; store(); toast('Nouvelle partie'); intro(); },
+  swap() { const o = before(); if (!o) return; keep(); if (G.load(o)) { G.s.at = Date.now(); bsub = 'jeu'; $('main').scrollTop = 0; store(); toast(`Retour au jour ${G.s.day}`); } },
   save() { dialog(`<h2>Sauvegarde</h2><p>La partie est gardée automatiquement sur ce téléphone. Pour la déplacer, copiez ce code, puis collez-le sur l’autre appareil.</p><label for="code">Code de la partie</label><textarea id="code" spellcheck="false"></textarea><p id="codemsg" class="p"></p><div class="row">${btn('copy', '', 'Copier')}${btn('import', '', 'Charger ce code', 0, 'alt')}${btn('close', '', 'Fermer', 0, 'alt')}</div>`); $('code').value = btoa(JSON.stringify(G.s)); },
   copy() { $('code').select(); const m = t => { $('codemsg').textContent = t; }; const no = () => m('Copie refusée. Le code est sélectionné : copiez-le à la main.'); try { navigator.clipboard.writeText($('code').value).then(() => m('Code copié.'), no); } catch (e) { no(); } },
-  import() { try { if (!G.load(JSON.parse(atob($('code').value.trim())))) throw 0; PAGES[tab](); $('dlg').hidden = true; toast('Partie chargée'); } catch (e) { $('codemsg').textContent = 'Ce code n’est pas valide. Vérifiez qu’il est complet.'; } },
+  import() { try { if (!G.load(JSON.parse(atob($('code').value.trim())))) throw 0; G.s.at = Date.now(); PAGES[tab](); $('dlg').hidden = true; toast('Partie chargée'); } catch (e) { $('codemsg').textContent = 'Ce code n’est pas valide. Vérifiez qu’il est complet.'; } },
 };
+for (const e of ['pointerdown', 'pointermove']) addEventListener(e, x => { const q = cv.getBoundingClientRect(); ptr.x = x.clientX - q.left; ptr.y = x.clientY - q.top; }, true);
 addEventListener('pointerdown', () => { down = true; }, true);
 for (const e of ['pointerup', 'pointercancel']) addEventListener(e, () => { down = false; }, true);
 $('app').addEventListener('click', e => {
@@ -356,7 +412,7 @@ function smoke(x, y, r, n, seed, a = 1) { c.globalAlpha = a; for (let i = 0; i <
 function scene(fl) {
   const s = G.s, t = fl ? fl.t - 3 : -3, up = Math.max(0, t), alt = fl ? up * up * 34 : 0, sp = fl ? Math.min(1, up / 5.5) : 0;
   const gh = fl ? Math.max(90, H * .16) : Math.max(84, H * .33), base = H - gh, gy = base + alt, storm = s.wx === 'orage' && !fl ? 1 : 0, off = gh * (fl ? .5 : .2);
-  camera();
+  camera(); TEX.site = s.site;
   const m = (a, b, z) => mix(a.map((x, i) => x + (z[i] - x) * storm * .7), b, sp);
   const g = c.createLinearGradient(0, 0, 0, Math.max(H * .7, base)); [[0, [16, 58, 76], [3, 12, 18], [38, 52, 60]], [.38, [96, 96, 112], [4, 20, 28], [66, 78, 84]], [.68, [214, 118, 100], [6, 32, 42], [104, 106, 106]], [1, [255, 204, 146], [16, 72, 88], [160, 140, 126]]].forEach(([k, a, b, z]) => g.addColorStop(k, m(a, b, z)));
   c.fillStyle = g; c.fillRect(0, 0, W, H);
@@ -367,7 +423,7 @@ function scene(fl) {
     c.globalAlpha = 1 - storm * .75; glow(sx, sy, W * .62, '255,190,120', .55); glow(sx, sy, sr * 3.4, '255,236,190', .9); c.fillStyle = lg(0, sy - sr, 0, sy + sr, '#fffdf0', '#ffe0a0'); c.beginPath(); c.arc(sx, sy, sr, 0, 7); c.fill(); c.globalAlpha = 1;
     [[.1, .36, 210, 0], [.5, .2, 270, 1], [.86, .42, 230, 2], [.32, .07, 170, 1], [1.12, .13, 220, 0]].forEach(([x, y, w, i]) => { const q = ((x + (calm.matches ? 0 : time * (s.wx === 'vent' ? .014 : .003))) % 1.5) * (W + 280) / 1.3 - 280, z = Math.max(1, W / 420) * (storm ? 1.35 : 1); c.globalAlpha = storm ? 1 : .88; c.drawImage(TEX.clouds[i], q, gy - base * (1 - y), w * z, w * z * .34); }); c.globalAlpha = 1;
     if (storm) { c.fillStyle = 'rgba(38,50,56,.45)'; c.fillRect(0, 0, W, H); }
-    const key = [W, H, !!fl, D].join(); if (key !== landKey) { landKey = key; land = TEX.land(W, gh, D, home, off); }
+    const key = [W, H, !!fl, D, s.site].join(); if (key !== landKey) { landKey = key; land = TEX.land(W, gh, D, home, off); }
     c.drawImage(land.c, 0, gy - land.T, W, land.H); if (alt) { c.fillStyle = '#35231f'; c.fillRect(0, gy + gh + 38, W, H); }
     buildings(s, gy + (fl ? gh * .45 : gh * .24));
     // projecteurs
@@ -377,7 +433,7 @@ function scene(fl) {
   if (fl) fly(fl, t, k, px, pad, gy);
   else {
     if (s.sta.m.coeur) { const a = calm.matches ? .5 : time * .012 % 1; drawStation(a * (W + 120) - 60, H * .43 - Math.sin(a * Math.PI) * H * .06, 15, s.sta.m, -.08); }
-    const n = Math.min(14, s.orbit.length); for (let i = 0; i < n; i++) { const o = s.orbit[s.orbit.length - 1 - i], a = ((i / n) + (calm.matches ? 0 : time * .008)) % 1; pic(o.f, a * (W + 40) - 30, H * .3 - Math.sin(a * Math.PI) * H * .07 + (i % 2) * 12, 20, 20); }
+    const sky = s.orbit.filter(o => !FAR.includes(SATS[o.f].o)).slice(-14), n = sky.length; for (let i = 0; i < n; i++) { const o = sky[n - 1 - i], a = ((i / n) + (calm.matches ? 0 : time * .008)) % 1; pic(o.f, a * (W + 40) - 30, H * .3 - Math.sin(a * Math.PI) * H * .07 + (i % 2) * 12, 20, 20); }
     if (r) { rocket(r.id, 'full', px, pad, k); vapour(px, pad, k); }
     else { c.fillStyle = '#fff'; c.font = '600 15px "Barlow Condensed","Roboto Condensed",sans-serif'; c.textAlign = 'center'; c.fillText('Pas de tir libre', px - 14, pad - 14); }
     if (storm) { c.strokeStyle = '#dfeaea'; c.globalAlpha = .4; c.lineWidth = 1; c.beginPath(); for (let i = 0; i < 90; i++) { const x = i * 47 % W, y = (i * 83 + (calm.matches ? 0 : time * 420)) % H; c.moveTo(x, y); c.lineTo(x - 4, y + 13); } c.stroke(); c.globalAlpha = 1; }
@@ -394,7 +450,7 @@ function tower(x, pad, k, home, arm) {
   c.fillStyle = lg(0, pad, 0, pad + 8, '#8a989a', '#24373c'); c.fillRect(home - k * .17, pad, k * .34 + w + 8, 7); c.strokeStyle = 'rgba(10,24,28,.6)'; c.lineWidth = 1; c.beginPath(); for (let q = home - k * .17 + 6; q < x + w + 6; q += 8) { c.moveTo(q, pad + 1); c.lineTo(q, pad + 7); } c.stroke();
   c.fillStyle = '#152428'; c.fillRect(home - k * .13, pad + 7, 5, 8); c.fillRect(home + k * .13, pad + 7, 5, 8);
 }
-function rocket(id, part, x, y, k) { const w = id === 'lourd' || id === 'condor' ? 60 : 50; pic(id + part, x - k * w / 332, y - k * 164 / 166, k * w / 166, k); }
+function rocket(id, part, x, y, k) { const w = broad(id) ? 60 : 50; pic(id + part, x - k * w / 332, y - k * 164 / 166, k * w / 166, k); }
 function buildings(s, y) {
   const u = Math.min(W / 400, 1.5), n = s.lvl.usine + 1; c.fillStyle = 'rgba(28,16,16,.45)'; c.beginPath(); c.ellipse((20 + n * 16) * u, y + 2, (22 + n * 18) * u, 5 * u, 0, 0, 7); c.fill();
   for (let i = 0; i < n; i++) {
@@ -432,7 +488,7 @@ function blast(x, y, e, k) {
   for (let i = 0; i < 34; i++) { const a = i * 1.7, d = e * (90 + i % 6 * 34), u = x + Math.cos(a) * d, v = y + Math.sin(a) * d + e * e * 34; c.fillStyle = i % 3 ? '#ffb060' : '#8a9a9d'; c.save(); c.translate(u, v); c.rotate(a + e * 5); c.fillRect(-3, -1.5, 4 + i % 4 * 2, 3); c.restore(); }
   c.globalAlpha = 1; if (e < .22) { c.fillStyle = `rgba(255,246,226,${.85 * (1 - e / .22)})`; c.fillRect(-W, -H, W * 3, H * 3); }
 }
-const WIDE = { moineau: .04, faucon: .04, lourd: .13, condor: .075 };
+const WIDE = { moineau: .04, faucon: .04, lourd: .13, condor: .075, titan: .1, get perso() { return twin('perso') ? .12 : .045; } };
 // Ascension vue du sol, appelée par scene()
 function fly(f, t, k, px, pad, gy) {
   const o = f.o, w = k * WIDE[f.id], dead = !o.win && t > f.boom, ry = t < 0 ? pad : Math.max(H * .62, pad - t * t * 62);
@@ -462,7 +518,7 @@ function onboard(f, t, p) { // caméra fixée au premier étage
   if (p > .4) for (const [x, y, r] of stars) { c.globalAlpha = (p - .4) * 1.4; c.fillStyle = '#fff'; c.fillRect(x * W, y * H * .6, r, r); } c.globalAlpha = 1;
   const R = mid(W * 5, Math.max(W * 1.15, H * .7), ease(p)); globe('earth', H * mid(.5, .6, p), R); lens(W * .88, H * .2, .8);
   if (!calm.matches) for (let i = 0; i < 7; i++) { const q = (t * 1.9 + i * .29) % 1; c.globalAlpha = Math.max(0, .75 - p * 1.3) * Math.sin(q * Math.PI); const z = W * (.5 + q * 1.5); c.drawImage(TEX.clouds[i % 3], W * (i * .37 % 1) - z / 3, H * (.1 + q * 1.1), z, z * .34); } c.globalAlpha = 1;
-  const k = Math.min(H * 2.3, W * 5), wide = f.id === 'condor' ? .75 : 1; c.save(); c.translate(W * .2, H * .72); c.rotate(.09); flame(0, 0, k * .045 * wide, H * .42); rocket(f.id, 'boost', 0, 0, k * wide); c.restore();
+  const k = Math.min(H * 2.3, W * 5), wide = f.id === 'titan' ? .58 : steely(f.id) ? .75 : 1; c.save(); c.translate(W * .2, H * .72); c.rotate(.09); flame(0, 0, k * .045 * wide, H * .42); rocket(f.id, 'boost', 0, 0, k * wide); c.restore();
 }
 function split(f, t, p) { // séparation des étages
   const a = Math.max(0, t - .7), k = Math.min(H * .52, 460), w = k * .04, y = H * .7; look(mid(1.35, 1, ease(p)), W / 2, H * .5, t < .7 ? 3 : Math.max(0, 6 - a * 9));
@@ -488,21 +544,21 @@ function barge(f, t, p, d, good) { // retour du premier étage sur la barge
     if (near > 0) smoke(W / 2, dy + 8, W * .36 * near, 18, t * .8, on ? .9 : Math.max(0, .9 - (t - touch) * .45));
     booster(f.id, x, y + bob, k, tilt, legs, on && t > .8 ? mid(.2, .3, near) : 0);
   } else blast(W / 2, dy - k * .14, t - touch, k);
-  cap(t < touch - .4 ? f.id === 'lourd' ? 'Le corps central vise la barge' : 'Retour du premier étage' : good ? 'Étage posé' : t > touch ? 'Étage perdu' : '');
+  cap(t < touch - .4 ? twin(f.id) ? 'Le corps central vise la barge' : 'Retour du premier étage' : good ? 'Étage posé' : t > touch ? 'Étage perdu' : '');
 }
 // --- retours sur terre ---
 function dusk(hz, t) {
   c.fillStyle = lg(0, 0, 0, hz, '#123f52', '#7d6674', '#e88f6c', '#ffd49a'); c.fillRect(-W, -H, W * 3, H * 3); add(() => glow(W * .24, hz - 14, W * .6, '255,170,96', .42)); c.fillStyle = '#fffbe8'; c.beginPath(); c.arc(W * .24, hz - 14, W * .055, 0, 7); c.fill();
   [[-.1, .2, 1], [.45, .1, 0], [.5, .36, 2]].forEach(([u, v, i]) => c.drawImage(TEX.clouds[i], W * u + t * 3, H * v, W * .8, W * .27));
 }
-const shore = (hz, x, dy) => { const l = TEX.lz(W, H - hz, D, x, dy); c.drawImage(l.c, 0, hz - l.T, W, l.H); };
+const shore = (hz, x, dy) => { TEX.site = G.s.site; const l = TEX.lz(W, H - hz, D, x, dy); c.drawImage(l.c, 0, hz - l.T, W, l.H); };
 function booster(id, x, y, k, tilt, legs, fl) { // premier étage, pieds dépliables
-  c.save(); c.translate(x, y - legs * k * .035); c.rotate(tilt); if (fl) flame(0, 0, k * (id === 'condor' ? .05 : .026), k * fl);
-  if (id !== 'condor') { const w = k * 7 / 166; c.lineCap = 'round'; for (const e of [-1, 1]) { c.strokeStyle = e < 0 ? '#53686d' : '#1c2c30'; c.lineWidth = k * .011; c.beginPath(); c.moveTo(e * w, -k * .1 * (1 - legs * .5)); c.lineTo(e * (w + legs * k * .085), mid(-k * .02, k * .035, legs)); c.moveTo(e * w, -k * .02); c.lineTo(e * (w + legs * k * .085), mid(-k * .02, k * .035, legs)); c.stroke(); } }
-  rocket(id === 'lourd' ? 'faucon' : id, 'boost', 0, 0, k); c.restore();
+  c.save(); c.translate(x, y - legs * k * .035); c.rotate(tilt); if (fl) flame(0, 0, k * (steely(id) ? .05 : .026), k * fl);
+  if (!steely(id)) { const w = k * SHAPES[id][0] / 166; c.lineCap = 'round'; for (const e of [-1, 1]) { c.strokeStyle = e < 0 ? '#53686d' : '#1c2c30'; c.lineWidth = k * .011; c.beginPath(); c.moveTo(e * w, -k * .1 * (1 - legs * .5)); c.lineTo(e * (w + legs * k * .085), mid(-k * .02, k * .035, legs)); c.moveTo(e * w, -k * .02); c.lineTo(e * (w + legs * k * .085), mid(-k * .02, k * .035, legs)); c.stroke(); } }
+  rocket(id === 'lourd' ? 'faucon' : id === 'perso' ? 'perso1' : id, 'boost', 0, 0, k); c.restore();
 }
 function landZone(f, t, p, good) { // Faucon : atterrissage sur la terre ferme, à deux pour la Faucon lourd
-  const hz = H * .6, deck = H * .8, touch = 4, k = Math.min(H * .5, 440), two = f.id === 'lourd', X = two ? [.35, .67] : [.5];
+  const hz = H * .6, deck = H * .8, touch = 4, k = Math.min(H * .5, 440), two = twin(f.id), X = two ? [.35, .67] : [.5];
   look(mid(1, 1.2, ease(p)), W / 2, H * .72, t > touch - 1.6 && t < touch + .4 ? 3.5 : !good && t > touch ? Math.max(0, 12 - (t - touch) * 8) : 0); dusk(hz, t); shore(hz, W * .49, deck - hz - 9);
   c.strokeStyle = 'rgba(255,246,226,.8)'; c.lineWidth = 2; for (const u of X) for (const r of [.1, .055]) { c.beginPath(); c.ellipse(W * u, deck + 4, W * r, W * r * .16, 0, 0, 7); c.stroke(); }
   X.forEach((u, i) => {
@@ -513,8 +569,9 @@ function landZone(f, t, p, good) { // Faucon : atterrissage sur la terre ferme, 
   });
   cap(t < touch - .4 ? (two ? 'Retour des deux propulseurs' : 'Retour du premier étage') : good ? (two ? 'Double atterrissage' : 'Étage posé') : t > touch ? 'Étage perdu' : '');
 }
+const big = () => flight && steely(flight.id) ? flight.id : 'condor';
 function ship(x, y, k, rot, fl) { // vaisseau Condor, positionné par son centre
-  c.save(); c.translate(x, y); c.rotate(rot); if (fl) flame(0, k * .205, k * .04, k * fl); rocket('condor', 'up', 0, k * .759, k); c.restore();
+  c.save(); c.translate(x, y); c.rotate(rot); if (fl) flame(0, k * .205, k * .04, k * fl); rocket(big(), 'up', 0, k * .759, k); c.restore();
 }
 function catcher(x, base, h) { // tour de capture
   const w = Math.max(26, W * .085), n = 10; c.lineWidth = 2.2; c.strokeStyle = '#172c32'; c.beginPath();
@@ -532,7 +589,7 @@ function capture(part, t, p, good) { // la tour attrape le booster ou le vaissea
   catcher(tx, deck + 4, k * .86); arm(tx, ay, x - k * .1, -k * .07 * (1 - shut), false);
   const near = ease((t - touch + 1.8) / 1.6); if (near > 0) smoke(x, deck + 12, W * .36 * near, 18, t * .8, on ? .7 : Math.max(0, .7 - (t - touch) * .4));
   if (dead) blast(x, ay + k * .15, t - touch, k * .9);
-  else if (B) booster('condor', x - a * a * W * .5, ay + k * 84 / 166 - a * a * H * 1.15, k, -.2 * a * Math.min(1, a * 3) + (good ? 0 : ease((t - 3) / 1.2) * .3), 0, on && t > .7 ? mid(.2, .26, near) : 0);
+  else if (B) booster(big(), x - a * a * W * .5, ay + k * 84 / 166 - a * a * H * 1.15, k, -.2 * a * Math.min(1, a * 3) + (good ? 0 : ease((t - 3) / 1.2) * .3), 0, on && t > .7 ? mid(.2, .26, near) : 0);
   else { const flip = ease((t - 1.8) / 1.3), wob = calm.matches ? 0 : Math.sin(t * 5) * .04 * (1 - flip); ship(x - a * a * W * .15, ay + k * .03 - Math.pow(a, 1.4) * H * .48, k, 1.5 * (1 - flip) - Math.sin(Math.PI * ease((t - 2.2) / 2)) * .16 + wob + (good ? 0 : ease((t - 3.8) / 1.2) * .4), on && t > 1.9 ? mid(.14, .24, flip) : 0); }
   if (!dead) arm(tx, ay + 6, x - k * .1, k * .08 * (1 - shut), true); else arm(tx, ay + 6, x + k * .12, k * .06, true);
   if (good && !on && t - touch < .5) add(() => { for (const e of [-1, 1]) glow(x + e * k * .08, ay + 4, k * .09, '255,214,150', 1 - (t - touch) * 2); });
@@ -564,20 +621,22 @@ function deploy(f, t, p) { // satellites au-dessus de la planète
 function soil(kind, t) { // ciel et sol de la Lune ou de Mars
   const gy = H * .76;
   if (kind === 'mars') { c.fillStyle = lg(0, 0, 0, gy, '#3b2430', '#a65b44', '#efb084'); c.fillRect(-W, -H, W * 3, H * 3); add(() => { glow(W * .24, gy - H * .16, W * .5, '150,200,230', .5); glow(W * .24, gy - H * .16, W * .07, '255,255,250', 1); }); for (let i = 0; i < 3; i++) { c.globalAlpha = .35; c.drawImage(TEX.clouds[i], W * (i * .35 - .2) + t * 5, H * (.18 + i * .1), W * .8, W * .2); } c.globalAlpha = 1; }
+  else if (kind === 'aster') { space(); lens(W * .22, H * .24, .7); for (let i = 0; i < 9; i++) { const z = W * (.02 + TEX.hash(i, 81) * .09), u = (TEX.hash(i, 82) * W + t * (3 + i % 3 * 3)) % (W * 1.2) - W * .1, v = H * (.14 + TEX.hash(i, 83) * .42); c.fillStyle = lg(u - z, v - z, u + z, v + z, '#cbb39a', '#6b584b', '#14100f'); c.beginPath(); for (let j = 0; j < 9; j++) { const a = j / 9 * 6.283 + t * .05 * (i % 2 ? 1 : -1), q = z * (.65 + TEX.hash(i * 9 + j, 84) * .45); c[j ? 'lineTo' : 'moveTo'](u + Math.cos(a) * q, v + Math.sin(a) * q * .8); } c.fill(); } }
   else { c.fillStyle = '#020507'; c.fillRect(-W, -H, W * 3, H * 3); for (const [u, v, r, col] of stars) { c.fillStyle = col; c.fillRect(u * W, v * gy, r, r); } const R = W * .17; add(() => glow(W * .25, gy - H * .085, R * 1.7, '110,200,230', .35)); c.drawImage(TEX.planet('earth'), W * .25 - R, gy - H * .085 - R * .917, R * 2, R * 2 * 330 / 720); }
   c.drawImage(TEX.surface(kind, W, H, D), 0, gy - H * .16, W, H * .5);
 }
 function ground(kind, t, p, what = kind) { // arrivée sur la Lune ou sur Mars
-  const mars = kind === 'mars', gy = H * .76, touch = 3.8, a = Math.max(0, 1 - t / touch), z = Math.min(H * .24, W * .5), x = W * .52 + a * a * W * .2, y = gy - a * a * H * .85;
+  const mars = kind === 'mars', rock = kind === 'aster', own = rock ? 'mineur' : kind, gy = H * .76, touch = 3.8, a = Math.max(0, 1 - t / touch), z = Math.min(H * .24, W * .5), x = W * .52 + a * a * W * .2, y = gy - a * a * H * .85;
   look(mid(1, 1.25, ease(p)), W * .5, H * .66, t > 2 && t < touch ? 2.5 : 0);
   soil(kind, t);
-  const old = Math.min(5, G.s.st.sat[kind] || 0); for (let i = 0; i < old; i++) { const q = z * (.36 + i % 2 * .1), u = [.84, .14, .3, .7, .95][i] * W, v = gy - H * .015 + i % 2 * H * .012; if (mars) add(() => glow(u, v - q * .3, q * .8, '255,190,110', .5)); pic(kind, u - q / 2, v - q, q, q); }
+  const old = Math.min(5, G.s.st.sat[own] || 0); for (let i = 0; i < old; i++) { const q = z * (.36 + i % 2 * .1), u = [.84, .14, .3, .7, .95][i] * W, v = gy - H * .015 + i % 2 * H * .012; if (mars) add(() => glow(u, v - q * .3, q * .8, '255,190,110', .5)); pic(own, u - q / 2, v - q, q, q); }
   c.fillStyle = 'rgba(14,8,8,.42)'; c.beginPath(); c.ellipse(W * .52 + z * .12, gy + 2, z * .5 * (1.1 - a * .8), z * .06, 0, 0, 7); c.fill();
   const near = ease((t - 2) / 1.6), on = t < touch; if (on) flame(x, y - z * .06, z * .07, z * mid(.35, .5, near));
-  pic(what, x - z / 2, y - z * (what === 'mars' ? .97 : what === 'colon' ? .98 : what === 'atterr' ? .95 : .92), z, z);
+  pic(what, x - z / 2, y - z * (what === 'mars' ? .97 : what === 'colon' ? .98 : what === 'atterr' || rock ? .94 : .92), z, z);
   if (near) { smoke(W * .52, gy + 8, W * .42 * near, 20, t * .7, on ? .75 : Math.max(0, .75 - (t - touch) * .4)); if (mars) { c.globalAlpha = .2 * near; c.fillStyle = '#d9784f'; c.fillRect(-W, gy - H * .05, W * 3, H * .3); c.globalAlpha = 1; } }
   if (!on && mars) { const b = ease((t - touch) / 1.2); add(() => glow(x, y - z * .35, z * .8, '255,196,110', .6 * b)); }
-  cap(t < touch ? (mars ? 'Descente vers Mars' : 'Descente vers la Lune') : what === 'colon' ? 'Six nouveaux habitants' : what === 'atterr' ? 'L’équipage est sur la Lune' : mars ? (old ? `Habitat n° ${G.s.st.sat.mars + 1} sur Mars` : 'Premier habitat sur Mars') : old ? `Module n° ${G.s.st.sat.lune + 1} sur la Lune` : 'Contact avec la Lune');
+  if (!on && rock) add(() => { for (let i = 0; i < 14; i++) { const q = (t * 1.6 + i * .37) % 1, a = -Math.PI * (.15 + TEX.hash(i, 85) * .7); c.fillStyle = `rgba(255,${190 + i % 3 * 20},110,${1 - q})`; c.fillRect(x + Math.cos(a) * q * z * .7, gy + Math.sin(a) * q * z * .4, 2.5, 2.5); } glow(x, gy, z * .25, '255,190,110', .6); });
+  cap(rock ? (t < touch ? 'Descente vers l’astéroïde' : old ? `Foreuse n° ${G.s.st.sat.mineur + 1} en marche` : 'Premier forage') : t < touch ? (mars ? 'Descente vers Mars' : 'Descente vers la Lune') : what === 'colon' ? 'Six nouveaux habitants' : what === 'atterr' ? 'L’équipage est sur la Lune' : mars ? (old ? `Habitat n° ${G.s.st.sat.mars + 1} sur Mars` : 'Premier habitat sur Mars') : old ? `Module n° ${G.s.st.sat.lune + 1} sur la Lune` : 'Contact avec la Lune');
 }
 // --- équipage, station, colonie ---
 const ACCENT = () => ACCS[G.s.brand.acc][1];
@@ -638,7 +697,7 @@ function colony(t, p) { // la ville martienne grandit avec ses bâtiments
 function handShot(id, end) {
   const M = { h: 1, v: -.14, fuel: 1, on: 0, t: 0, over: 0 }, shot = { d: Infinity, play: 1, fade: 1, snd: () => !M.over && M.on > .1 ? .5 * M.on : 0 };
   shot.f = t => {
-    const dt = Math.min(.05, t - M.t); M.t = t; const cond = id === 'condor', two = id === 'lourd', deck = H * .82, k = Math.min(H * (cond ? .56 : .46), W * 1.2), hz = H * .62;
+    const dt = Math.min(.05, t - M.t); M.t = t; const cond = steely(id), two = twin(id), deck = H * .82, k = Math.min(H * (cond ? .56 : .46), W * 1.2), hz = H * .62;
     if (!M.over && t > .7) {
       const want = down && M.fuel > 0 ? 1 : 0; M.on += (want - M.on) * Math.min(1, dt * 9); if (want) M.fuel = Math.max(0, M.fuel - dt / 4.2); M.v += (M.on * .38 - .16) * dt; M.h = Math.min(1.05, M.h + M.v * dt); if (M.h >= 1.05 && M.v > 0) M.v = 0;
       if (M.h <= 0) { M.h = 0; const q = -M.v; M.over = q < .075 ? 3 : q < .17 ? 2 : 1; M.kmh = Math.round(q * 260); M.end = t; bang(M.over > 1 ? .3 : 1); shot.d = t + 2.6; end(M.over > 1, M.over === 3, M.kmh); }
@@ -654,6 +713,52 @@ function handShot(id, end) {
     cap(M.over === 3 ? 'Atterrissage parfait' : M.over === 2 ? (cond ? 'Booster attrapé' : 'Étage posé') : M.over ? 'Trop vite' : t < .7 ? 'À vous de jouer' : M.fuel <= 0 ? 'Plus de carburant' : 'Maintenez le doigt pour freiner'); $('tele').textContent = M.over ? `Contact à ${M.kmh} km/h` : `Altitude ${t0(M.h * 1500)} m`;
   };
   return shot;
+}
+// --- mondes lointains ---
+function disc(kind, x, y, R) { // planète entière : la calotte et son reflet
+  const i = TEX.planet(kind), col = kind === 'sat' ? '255,226,170' : '255,190,140'; add(() => glow(x, y, R * 1.5, col, .3)); c.drawImage(i, x - R, y - R, R * 2, R + .5); c.save(); c.translate(x, y); c.scale(1, -1); c.drawImage(i, -R, -R, R * 2, R + .5); c.restore();
+  if (kind === 'jup') for (const [k, col] of [[1, 'rgba(250,226,196,.7)'], [.82, 'rgba(176,64,40,.85)'], [.45, 'rgba(214,106,70,.8)']]) { c.fillStyle = col; c.beginPath(); c.ellipse(x - R * .22, y + R * .36, R * .2 * k, R * .105 * k, .05, 0, 7); c.fill(); }
+  c.save(); c.beginPath(); c.arc(x, y, R, 0, 7); c.clip(); c.fillStyle = lg(x - R, y - R * .5, x + R, y + R * .7, 'rgba(2,8,12,0)', 'rgba(2,8,12,.15)', 'rgba(2,8,12,.88)'); c.fillRect(x - R, y - R, R * 2, R * 2); c.restore();
+}
+function rings(x, y, R, front) { c.save(); c.translate(x, y); c.rotate(-.24); for (let i = 0; i < 26; i++) { const k = 1.28 + i * .042; if (i === 15 || i === 16) continue; c.strokeStyle = `rgba(${225 - i * 2},${200 - i * 2},${160 - i},${.3 + TEX.hash(i, 91) * .55})`; c.lineWidth = R * .037; c.beginPath(); c.ellipse(0, 0, R * k, R * k * .27, 0, front ? 0 : Math.PI, front ? Math.PI : Math.PI * 2); c.stroke(); } c.restore(); }
+function flyby(kind, what, t, p) { // survol de Jupiter ou de Saturne
+  look(mid(1.2, 1, ease(p)), W * .5, H * .46); space(); const R = Math.min(W * .34, H * .24) * mid(.7, 1.08, ease(p)), x = W * mid(.68, .6, p), y = H * .38; lens(W * .06, H * .2, .7);
+  if (kind === 'sat') rings(x, y, R, false); disc(kind, x, y, R); if (kind === 'sat') rings(x, y, R, true);
+  for (const [a, d, r, col] of kind === 'jup' ? [[.4, 1.7, .05, '#e8c95a'], [2.4, 2.1, .042, '#dfe9ee'], [3.5, 1.5, .06, '#a08a78']] : [[.9, 2.5, .05, '#d9a04e'], [3.6, 2.1, .034, '#e9f1f4']]) { const u = x + Math.cos(a + t * .05) * R * d, v = y + Math.sin(a + t * .05) * R * d * .5; c.fillStyle = lg(u - R * r, 0, u + R * r, 0, '#fff', col, '#14181a'); c.beginPath(); c.arc(u, v, R * r, 0, 7); c.fill(); }
+  const z = Math.min(W * .44, H * .26) * mid(1.25, .85, ease(p)); c.save(); c.translate(W * mid(-.1, .36, ease(t / 4)), H * mid(.78, .66, ease(t / 4))); c.rotate(-.25 + Math.sin(t * .5) * .05); pic(what, -z / 2, -z / 2, z, z); c.restore(); if (t > 4.4 && t < 4.7) add(() => glow(W * .36, H * .62, z * .5, '255,255,255', .8));
+  cap(t < 2.6 ? (kind === 'jup' ? 'En approche de Jupiter' : 'En approche de Saturne') : kind === 'jup' ? 'La planète géante' : 'Les anneaux, enfin');
+}
+// --- sauvetage : tirer la capsule vers la cible du bout du doigt ---
+const ptr = { x: 0, y: 0 };
+function dockShot(kind, end) {
+  const M = { t: 0, x: W * .24, y: -H * .13, u: 0, v: 0, z: 1, over: 0 }, shot = { d: Infinity, play: 1, fade: 1, snd: () => !M.over && down ? .06 : 0, m: M };
+  shot.f = t => {
+    const dt = Math.min(.05, t - M.t); M.t = t; const cx = W / 2, cy = H * .46, U = Math.min(W, H * .6), r = Math.hypot(M.x, M.y);
+    if (!M.over && t > 1) {
+      M.z = Math.max(0, M.z - dt / 11); let ax = Math.sin(t * .7) * U * .05, ay = Math.cos(t * .53) * U * .045; if (down) { ax -= (ptr.x - cx) * .85; ay -= (ptr.y - cy) * .85; }
+      M.u = (M.u + ax * dt) * Math.exp(-1.1 * dt); M.v = (M.v + ay * dt) * Math.exp(-1.1 * dt); M.x = Math.max(-W * .45, Math.min(W * .45, M.x + M.u * dt)); M.y = Math.max(-H * .3, Math.min(H * .3, M.y + M.v * dt));
+      if (!M.z) { M.over = r < U * .055 ? 3 : r < U * .16 ? 2 : 1; M.end = t; bang(.3); shot.d = t + 2.4; end(M.over - 1); }
+    }
+    look(); space(); globe('earth', H * .84, Math.max(W * 1.2, H * .8)); lens(W * .9, H * .16, .5);
+    if (M.over) { const q = ease((t - M.end) * 1.4); M.x *= 1 - q * .2; M.y *= 1 - q * .2; }
+    const z = U * mid(.95, .16, M.z), x = cx + M.x, y = cy + M.y; c.save(); c.translate(x, y); c.rotate(kind === 'panne' ? Math.sin(t * .4) * .1 : .08); if (kind === 'panne') { pic('telecom', -z / 2, -z / 2, z, z); if (Math.sin(t * 9) > .75) add(() => glow(z * .1, 0, z * .3, '150,210,255', .9)); } else pic('capsule', -z / 2, -z / 2, z, z); c.restore();
+    const good = M.over ? M.over === 3 : r < U * .055, near = M.over ? M.over > 1 : r < U * .16; c.strokeStyle = good ? '#49e0a2' : near ? '#ffd27a' : '#ff7a5c'; c.lineWidth = 2; for (const k of [.055, .16]) { c.beginPath(); c.arc(cx, cy, U * k, 0, 7); c.stroke(); } c.beginPath(); for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { c.moveTo(cx + a * U * .19, cy + b * U * .19); c.lineTo(cx + a * U * .27, cy + b * U * .27); } c.stroke(); if (!M.over && !near) { c.setLineDash([5, 6]); c.beginPath(); c.moveTo(cx, cy); c.lineTo(x, y); c.stroke(); c.setLineDash([]); }
+    if (down && !M.over) add(() => glow(ptr.x, ptr.y, 40, '140,220,255', .5));
+    cap(M.over === 3 ? 'Amarrage parfait' : M.over === 2 ? 'Amarrage réussi' : M.over ? 'L’ordinateur termine l’amarrage' : 'Touchez du côté de la cible pour vous aligner'); $('tele').textContent = `Distance ${Math.round(M.z * 200)} m`;
+  };
+  return shot;
+}
+function bench(ok) { // essai au banc : l'étage est bridé au sol
+  return [{ d: ok ? 6 : 6.4, fade: 1, boom: ok ? 0 : 3.2, snd: t => t > 1 && t < (ok ? 5 : 3.2) ? .65 : 0, f(t, p) {
+    const hz = H * .62, y = H * .74, k = Math.min(H * .5, W * 1.1), x = W * .5, on = t > 1 && t < (ok ? 5 : 3.2), dead = !ok && t > 3.2; look(mid(1.3, 1, ease(p)), x, H * .64, on ? 4 : dead ? Math.max(0, 12 - (t - 3.2) * 6) : 0); dusk(hz, t); shore(hz, W * .5, H * .2);
+    if (on || t > 1) smoke(x, y + H * .06, W * .5 * ease((t - 1) / 1.5), 22, t, on ? .95 : Math.max(0, .9 - (t - (ok ? 5 : 3.2)) * .4)); c.strokeStyle = '#1d3238'; c.lineWidth = 6; c.beginPath(); for (const e of [-1, 1]) { c.moveTo(x + e * k * .2, y + H * .08); c.lineTo(x + e * k * .13, y - k * .5); c.moveTo(x + e * k * .19, y); c.lineTo(x + e * k * .05, y - k * .12); c.moveTo(x + e * k * .16, y - k * .28); c.lineTo(x + e * k * .05, y - k * .36); } c.stroke();
+    if (dead) blast(x, y - k * .1, t - 3.2, k * .9); else { if (on) flame(x, y, k * .05, k * .3); rocket('perso1', 'boost', x, y, k); } cap(t < 1 ? 'Banc d’essai' : on ? 'Pleine poussée' : ok ? 'Moteurs validés' : t > 3.6 ? 'Le moteur a cédé' : ''); } }];
+}
+function hall(L, t, p) { // le musée : travelling devant les fusées qui ont volé
+  const fl = H * .8, gap = Math.min(W * .62, 330), k = Math.min(H * .56, W * 1.25), X = mid(0, (L.length - 1) * gap, ease(p)); look(); c.fillStyle = lg(0, 0, 0, H, '#0a1c22', '#1c3d47', '#0a1a1f'); c.fillRect(0, 0, W, H);
+  c.fillStyle = 'rgba(255,214,160,.08)'; for (let i = -2; i < L.length * 3 + 3; i++) { const x = W / 2 + i * gap / 2 - X * .6; c.fillRect(x, H * .1, 5, fl - H * .1); } c.fillStyle = lg(0, fl, 0, H, '#5b4a40', '#170f0e'); c.fillRect(0, fl, W, H);
+  L.forEach((id, i) => { const x = W / 2 + i * gap - X; if (x < -gap || x > W + gap) return; add(() => { c.fillStyle = lg(0, H * .08, 0, fl, 'rgba(255,240,210,.34)', 'rgba(255,240,210,.03)'); c.beginPath(); c.moveTo(x - 8, H * .08); c.lineTo(x - k * .24, fl); c.lineTo(x + k * .24, fl); c.lineTo(x + 8, H * .08); c.fill(); }); c.save(); c.globalAlpha = .16; c.translate(x, fl + 12); c.scale(1, -.4); rocket(id, 'full', 0, 0, k); c.restore(); c.fillStyle = lg(x - k * .2, 0, x + k * .2, 0, '#c9a24a', '#fff0b8', '#7a5210'); c.beginPath(); c.ellipse(x, fl + 6, k * .2, k * .035, 0, 0, 7); c.fill(); c.fillStyle = '#23363b'; c.beginPath(); c.ellipse(x, fl + 2, k * .19, k * .032, 0, 0, 7); c.fill(); rocket(id, 'full', x, fl, k);
+    c.fillStyle = '#ffe9c4'; c.textAlign = 'center'; c.font = '700 22px "Barlow Condensed","Roboto Condensed",sans-serif'; c.fillText(ROCKETS[id].n, x, fl + k * .035 + 34); c.font = '500 15px "Barlow Condensed","Roboto Condensed",sans-serif'; const n = G.s.st.fly[id]; c.fillText(`${n} vol${n > 1 ? 's' : ''}`, x, fl + k * .035 + 54); }); cap('Le musée');
 }
 function hangar(id, t, p) { // présentation d'une nouvelle fusée
   const open = ease((t - .6) / 2.2), fl = H * .8, k = Math.min(H * .62, W * 1.5), w = W * .36 * open, up = ease(p); look(mid(1.35, 1, up), W / 2, mid(H * .68, H * .5, up), t > .6 && t < 2.6 ? 1 : 0);
@@ -685,13 +790,15 @@ function launchShots(f) {
   const back = (d, touch, ok, f) => { const z = short ? touch - 2 : 0; L.push({ d: d - z, fade: 1, snd: t => t + z > .8 && t + z < touch ? .55 : 0, clank: ok ? touch - z : 0, boom: ok ? 0 : touch - z, f: (t, p) => f(t + z, (t + z) / d) }); };
   if (o.R.re && G.s.tech.recup) {
     if (f.hand) L.push(handShot(f.id, (ok, top) => { o.back = ok; o.perfect = top; }));
-    else if (f.id === 'condor') back(6.6, 4.2, o.back, (t, p) => capture('boost', t, p, o.back));
-    else { back(6.4, 4, o.back, (t, p) => landZone(f, t, p, o.back)); if (f.id === 'lourd' && o.back && !short) back(6.2, 4, true, (t, p) => barge(f, t, p, 6.2, true)); }
+    else if (steely(f.id)) back(6.6, 4.2, o.back, (t, p) => capture('boost', t, p, o.back));
+    else { back(6.4, 4, o.back, (t, p) => landZone(f, t, p, o.back)); if (twin(f.id) && o.back && !short) back(6.2, 4, true, (t, p) => barge(f, t, p, 6.2, true)); }
   }
-  if (!short && f.id !== 'condor' && special !== 'crew') L.push({ d: 4, fade: 1, clank: 1, cap: 'Ouverture de la coiffe', tele: [140, 190, 16000, 24000], f: (t, p) => fairing(f, t, p) });
+  if (!short && !steely(f.id) && special !== 'crew') L.push({ d: 4, fade: 1, clank: 1, cap: 'Ouverture de la coiffe', tele: [140, 190, 16000, 24000], f: (t, p) => fairing(f, t, p) });
   const orb = ORBITS[o.orb].n; if (special === 'mod' || special === 'cargo' || (special === 'crew' && G.s.pref.trip === 'sta')) L.push({ d: short ? 4.6 : 6, fade: 1, clank: 3.4, f: (t, p) => dock(f, t, p) });
-  else L.push({ d: short ? 3 : 4.6, fade: 1, cap: o.orb === 'lune' ? 'En vue de la Lune' : o.orb === 'mars' ? 'En vue de Mars' : orb[0].toUpperCase() + orb.slice(1), tele: { leo: [550, 550, 27300, 27300], meo: [20200, 20200, 13900, 13900], geo: [35786, 35786, 11100, 11100] }[o.orb], f: (t, p) => deploy(f, t, p) });
-  if (o.orb === 'lune' || o.orb === 'mars') L.push({ d: 6.6, fade: 1, snd: t => t < 3.8 ? .3 : 0, clank: 3.8, f: (t, p) => ground(o.orb, t, p, o.list[0][0]) });
+  else if (special === 'crew' && G.s.pref.trip === 'sos' && G.s.sos) L.push(dockShot(G.s.sos.k, d => { o.dock = d; }));
+  else if (o.orb === 'jup' || o.orb === 'sat') L.push({ d: 8, fade: 1, f: (t, p) => flyby(o.orb, o.list[0][0], t, p) });
+  else if (o.orb !== 'aster') L.push({ d: short ? 3 : 4.6, fade: 1, cap: o.orb === 'lune' ? 'En vue de la Lune' : o.orb === 'mars' ? 'En vue de Mars' : orb[0].toUpperCase() + orb.slice(1), tele: { leo: [550, 550, 27300, 27300], meo: [20200, 20200, 13900, 13900], geo: [35786, 35786, 11100, 11100] }[o.orb], f: (t, p) => deploy(f, t, p) });
+  if (['lune', 'mars', 'aster'].includes(o.orb)) L.push({ d: 6.6, fade: 1, snd: t => t < 3.8 ? .3 : 0, clank: 3.8, f: (t, p) => ground(o.orb, t, p, o.list[0][0]) });
   if (special === 'walk') L.push({ d: 6, fade: 1, f: (t, p) => moonwalk(f, t, p) });
   if (o.orb === 'mars' && G.s.col.pop && !short) L.push({ d: 6, fade: 1, f: colony });
   if (o.home) { if (!short) L.push({ d: 4.4, fade: 1, snd: .35, cap: 'Rentrée du vaisseau', tele: [95, 58, 26500, 13000], f: reentry }); back(7.6, 5, o.ship, (t, p) => capture('up', t, p, o.ship)); }
@@ -718,10 +825,10 @@ function cine(dt) {
   const bar = H * .075 * ease(f.t / .7); c.fillStyle = '#02080b'; c.fillRect(0, 0, W, bar); c.fillRect(0, H - bar, W, bar);
   if (t >= s.d) nextShot();
 }
-function launch() { const o = G.roll(); if (!o) return; if (o.win && (o.orb === 'lune' || o.orb === 'mars')) TEX.planet(o.orb); play({ o, id: o.r.id, boom: 2.4 + Math.random() * 1.6, make: launchShots, done: () => landed(o) }); }
+function launch() { const o = G.roll(); if (!o) return; if (o.win && ['lune', 'mars', 'jup', 'sat'].includes(o.orb)) TEX.planet(o.orb); play({ o, id: o.r.id, boom: 2.4 + Math.random() * 1.6, make: launchShots, done: () => landed(o) }); }
 function landed(o) {
   const out = G.land(o); G.goals(); render(); store();
-  dialog(`<h2>${o.win ? (o.team.length && o.orb === 'leo' ? 'Équipage en orbite' : o.orb === 'mars' ? 'Mars est habitée' : o.orb === 'lune' ? 'Alunissage réussi' : 'Mise en orbite réussie') : 'La fusée a explosé'}</h2><ul>${out.map(x => `<li>${esc(x)}</li>`).join('')}</ul>${btn('close', '', 'Continuer', 0, 'big')}`);
+  dialog(`<h2>${o.win ? (o.dock !== undefined ? 'Sauvetage réussi' : o.orb === 'aster' ? 'Forage lancé' : o.orb === 'jup' ? 'Jupiter est atteinte' : o.orb === 'sat' ? 'Saturne est atteinte' : o.team.length && o.orb === 'leo' ? 'Équipage en orbite' : o.orb === 'mars' ? 'Mars est habitée' : o.orb === 'lune' ? 'Alunissage réussi' : 'Mise en orbite réussie') : 'La fusée a explosé'}</h2><ul>${out.map(x => `<li>${esc(x)}</li>`).join('')}</ul>${btn('close', '', 'Continuer', 0, 'big')}`);
 }
 function intro() { play({ make: introShots, done() { G.s.seen.intro = 1; render(); store(); } }); }
 function draw() { if (W && G.s && !flight) { look(); scene(null); } }
@@ -730,14 +837,15 @@ function loop(now) {
   const dt = Math.min(.1, (now - prev) / 1000 || 0); prev = now; time += dt;
   if (flight) cine(dt);
   else {
+    if (owed) back(); if (later.length && $('dlg').hidden) dialog(later.shift());
     if ($('dlg').hidden && speed) { acc += dt * 1000 * speed; while (acc >= DAY) { acc -= DAY; G.tick(); dirty = true; if (G.s.day % 5 === 0) store(); } }
     const nu = !down && $('dlg').hidden && G.s.rockets.find(r => !G.s.seen[r.id]); if (nu) { G.s.seen[nu.id] = 1; play({ make: () => rollShots(nu.id), done() { render(); store(); } }); return requestAnimationFrame(loop); }
     if (dirty && !down) render(); if (skip++ % 2 === 0) draw();
   }
   requestAnimationFrame(loop);
 }
-addEventListener('visibilitychange', () => { if (document.hidden) { store(); if (audio) audio.suspend(); } else if (audio) audio.resume(); });
-addEventListener('pagehide', store);
+addEventListener('visibilitychange', () => { if (document.hidden) { sleep(); if (audio) audio.suspend(); } else { wake(); if (audio) audio.resume(); } });
+addEventListener('pagehide', sleep);
 // --- version et nouveautés ---
 const meta = n => document.querySelector(`meta[name=${n}]`).content;
 function whatsNew(had) {
@@ -746,11 +854,11 @@ function whatsNew(had) {
 }
 function start(d) {
   G.say = toast; let raw = d && d.s; if (!raw) try { raw = JSON.parse(localStorage.getItem(KEY)); } catch (e) { raw = null; }
-  const had = G.load(raw); if (!had) G.s = G.fresh(); if (d && PAGES[d.tab]) tab = d.tab; if (d && d.speed !== undefined) speed = d.speed;
+  const had = G.load(raw); if (!had) G.s = G.fresh(); else wake(); if (d && PAGES[d.tab]) tab = d.tab; if (d && d.speed !== undefined) speed = d.speed;
   document.documentElement.style.setProperty('--grain', `url(${TEX.grain.toDataURL()})`); render(); if (!G.s.seen.intro && !calm.matches) intro(); whatsNew(had && !flight); requestAnimationFrame(loop); setTimeout(() => TEX.planet('earth'), 1500);
 }
 const hot = window.claude && window.claude.hot;
 if (hot && hot.snapshot) hot.snapshot(() => ({ s: G.s, tab, speed }));
 if (hot && hot.ready) hot.ready(start); else start(hot ? hot.data : {});
-window.capOrbite = { save: store, updateReady() { toast('Mise à jour téléchargée. Elle s’installera à votre prochain retour dans le jeu.'); }, G, get flight() { return flight; } };
+window.capOrbite = { save: store, sleep, wake, updateReady() { toast('Mise à jour téléchargée. Elle s’installera à votre prochain retour dans le jeu.'); }, G, get flight() { return flight; } };
 }
