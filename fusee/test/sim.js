@@ -1,16 +1,18 @@
 // Joue des parties entières avec un joueur automatique : vérifie les invariants et l'équilibrage.
 // Usage : node fusee/test/sim.js
 const assert = require('assert');
-const { LOANS, G, SATS, ROCKETS, TECHS, BUILD, GOALS, FUEL, ORBITS } = require('../web/game.js');
+const { PARTS, COL, EVENTS, LOANS, G, SATS, ROCKETS, TECHS, BUILD, GOALS, FUEL, ORBITS } = require('../web/game.js');
 function rng(a) { return () => { a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
-const ORDER = ['obs', 'faucon', 'avio', 'recup', 'nav', 'telecom', 'internet', 'science', 'moteurs', 'lourd', 'rapide', 'longue', 'lune', 'metha', 'condor', 'mars'];
+const MARS = GOALS.findIndex(g => g.n.includes('habitat sur Mars')), NET = GOALS.findIndex(g => g.n.includes('lots internet'));
+const ORDER = ['obs', 'faucon', 'avio', 'recup', 'equipage', 'station', 'nav', 'telecom', 'internet', 'science', 'moteurs', 'lourd', 'rapide', 'longue', 'lune', 'metha', 'condor', 'mars'];
 function play(seed, max) {
   G.rnd = rng(seed); G.s = G.fresh(); const when = [];
-  for (let d = 0; d < max && G.s.goal < 10; d++) {
+  for (let d = 0; d < max && G.s.goal <= MARS; d++) {
     const s = G.s, best = s.tech.condor && s.st.sat.lune ? 'condor' : s.tech.lourd && s.tech.lune && !s.st.sat.lune ? 'lourd' : s.tech.faucon ? 'faucon' : 'moineau';
     const R = ROCKETS[best];
     const t = ORDER.find(i => !s.tech[i] && G.open(i)); if (t) G.research(t);
-    for (const o of [...s.offers]) if (s.jobs.length < 1 && !['lune'].includes(o.f)) G.sign(o.i);
+    const crewed = s.tech.equipage && best !== 'moineau' && !s.st.sat.capsule, build = s.tech.station && s.goal > NET && !(s.sta.m.coeur && s.sta.m.solaire && s.sta.m.hotel);
+    for (const o of [...s.offers]) if (s.jobs.length < 1 && !(s.money > 90 && (crewed || build)) && !['lune'].includes(o.f)) G.sign(o.i);
     const res = s.debt ? 5 : 8;
     const want = [FUEL[R.fuel].cuve, FUEL[R.fuel].raff];
     if (G.val(want[0]) < R.t && s.money > BUILD[want[0]].c[s.lvl[want[0]]]) G.upgrade(want[0]);
@@ -23,14 +25,19 @@ function play(seed, max) {
       const goalSat = s.tech.lune && !s.st.sat.lune ? 'lune' : s.tech.mars && s.tech.condor ? 'mars' : null;
       const pool = goalSat ? [goalSat] : ['telecom', 'nav', 'internet', 'science', 'obs', 'meteo'].filter(i => G.has(SATS[i]) && ROCKETS[best].cap * ORBITS[SATS[i].o].k >= SATS[i].t);
       f = pool.sort((a, b) => s.orbit.filter(o => o.f === a).length - s.orbit.filter(o => o.f === b).length)[0];
-      if (s.goal === 6 && s.tech.internet) f = 'internet';
+      if (s.goal === NET && s.tech.internet) f = 'internet';
     }
+    // vols habités puis station quand l'objectif le demande
+    if (s.tech.equipage && best !== 'moineau') { if (s.crew.length < 2 && s.cand.length && s.money > 15) G.hire(s.cand[0].i);
+      if (!s.jobs.length && !s.st.sat.capsule && !s.miss.length) f = 'capsule'; else if (!s.jobs.length && s.tech.station && s.goal > NET) f = ['coeur', 'solaire', 'hotel'].find(m => !s.sta.m[m]) || (s.sta.sup < 25 ? 'cargo' : f); }
+    if (s.ev) G.answer(s.ev.k === 'urgence' || (EVENTS[s.ev.k].o[0].c && s.money < 30) ? 1 : 0);
+    if (s.st.sat.mars) for (const b in COL) G.settle(b);
     if ((s.sats[f] || 0) + s.lines.filter(l => l.id === f).length < 1) G.make('s', f);
     if (s.money < 8) { G.borrow() || (G.rescue() && saved++); } else if (s.debt && s.money > 120) G.repay();
     for (const r of [...s.rockets].sort((a, b) => ROCKETS[b.id].cap - ROCKETS[a.id].cap)) {
       let done = false;
-      for (const f of Object.keys(s.sats).filter(f => s.sats[f] > 0)) {
-        s.load.u = r.u; s.load.sats = { [f]: Math.min(s.sats[f], Math.max(1, Math.floor(ROCKETS[r.id].cap * ORBITS[SATS[f].o].k / SATS[f].t))) }; s.load.ins = s.goal > 2 && s.money > 40;
+      for (const f of Object.keys(s.sats).filter(f => s.sats[f] > 0 && !(f === 'capsule' && s.st.sat.capsule && s.day % 30))) {
+        s.load.u = r.u; s.load.sats = { [f]: SATS[f].kind ? 1 : Math.min(s.sats[f], Math.max(1, Math.floor(ROCKETS[r.id].cap * ORBITS[SATS[f].o].k / SATS[f].t))) }; s.load.ins = s.goal > 2 && s.money > 40;
         if (s.wx === 'vent') continue;
         const o = G.roll(); if (o) { G.land(o); done = true; break; }
       }
@@ -63,8 +70,29 @@ function play(seed, max) {
 { G.rnd = () => .5; const s = G.s = G.fresh(), add = n => { for (let i = 0; i < n; i++) s.orbit.push({ f: 'meteo', left: 100, tot: 360 }); };
   add(2); assert.strictEqual(G.tier('meteo'), 0); assert(Math.abs(G.satRev() - .32) < 1e-9); add(1); assert.strictEqual(G.tier('meteo'), 1); assert(Math.abs(G.satRev() - .48 * 1.4) < 1e-9); assert(Math.abs(G.subs('meteo') - .48 * .4) < 1e-9);
   for (let i = 0; i < 10; i++) G.tick(); assert.strictEqual(s.orbit[0].left, 95); add(9); assert.strictEqual(G.tier('meteo'), 3); s.orbit = Array(5).fill(0).map(() => ({ f: 'science', left: 9, tot: 9 })); assert.strictEqual(G.tier('science'), 0); }
+// Vols habités, station, colonie, rivaux, événements
+{ G.rnd = () => .3; let s = G.s = G.fresh(); for (const t in TECHS) s.tech[t] = 1; s.money = 5000; for (const b in s.lvl) s.lvl[b] = 2; s.lvl.cuvem = 3; G.world();
+  const day = n => { for (let i = 0; i < n; i++) { s.ev = null; G.tick(); } };
+  const fly = (id, sats, ok = 1) => { s.fuel = { k: 450, m: 950 }; s.pad = 0; s.wx = 'calme'; s.rockets = [{ u: 1, id, fl: 0 }]; s.sats = { ...s.sats, ...sats }; s.load = { u: 1, sats, ins: false }; const e = G.plan().e; if (e.length) return e; G.rnd = () => ok ? 0 : .999; const o = G.roll(); G.land(o); G.rnd = () => .3; return o; };
+  assert(Array.isArray(fly('faucon', { capsule: 1 })), 'pas de vol sans astronaute'); assert(G.hire(s.cand[0].i) && G.hire(s.cand[0].i) && G.hire(s.cand[0].i)); day(8); assert.strictEqual(G.free().length, 3); assert.strictEqual(new Set(s.crew.map(a => a.n)).size, 3);
+  let m = s.money; const t0 = s.tour; fly('faucon', { capsule: 1 }); assert(s.money > m + 40); assert.strictEqual(s.tour, t0 - 2); assert.strictEqual(s.sats.capsule, 0); day(6); assert.strictEqual(s.sats.capsule, 1); assert.strictEqual(G.free().length, 3);
+  const c0 = s.crew.length; fly('faucon', { capsule: 1 }, 0); assert.strictEqual(s.sats.capsule, 1, 'capsule sauvée'); assert.strictEqual(s.crew.length, c0); assert.strictEqual(G.free().length, 3);
+  assert(Array.isArray(fly('faucon', { labom: 1 }))); fly('faucon', { coeur: 1 }); assert(G.on()); assert(Array.isArray(fly('faucon', { coeur: 1 }))); fly('faucon', { hotel: 1 }); const r = G.staRev(); fly('faucon', { solaire: 1 }); assert(G.staRev() > r);
+  s.pref.trip = 'sta'; fly('faucon', { capsule: 1 }); assert.strictEqual(G.aboard().length, 3); day(60); assert.strictEqual(G.aboard().length, 0); s.sta.sup = 1; day(1); assert(!G.on() && G.staRev() === 0); fly('faucon', { cargo: 1 }); assert(G.on() && s.sta.m.hotel === 1);
+  day(5); m = s.money; fly('lourd', { atterr: 1 }); assert(s.money > m + 200); assert(Array.isArray(fly('condor', { colon: 1 }))); fly('condor', { mars: 1 }); assert.strictEqual(s.col.pop, 3); day(12); { const b = s.col.pop; fly('condor', { colon: 1 }); assert.strictEqual(s.col.pop, b + 6); }
+  for (let i = 0; i < 3; i++) for (const b in COL) assert(G.settle(b)); assert(!G.settle('dome')); day(400); assert.strictEqual(s.col.pop, G.colCap()); assert(G.colRev() > 10);
+  assert(G.rank() >= 1 && G.rank() <= 4); assert.strictEqual(s.riv.mars, 'vous'); s.offers = []; assert(G.poach()); assert(!G.poach());
+  for (const k in EVENTS) for (let i = 0; i < EVENTS[k].o.length; i++) for (const q of [0, .99]) { s.ev = { k, left: 5 }; G.rnd = () => q; assert(G.answer(i)); assert(Number.isFinite(s.money) && s.ev === null && s.fuel.k >= 0); }
+  // migration d'une partie 1.5
+  for (const [a, n] of [[0, 'Placez'], [6, 'Déployez 5'], [9, 'Installez un habitat'], [12, 'Déployez une constellation'], [13, 'Marchez']]) { const o = JSON.parse(JSON.stringify(G.fresh())); for (const k of ['gv', 'crew', 'cand', 'miss', 'tour', 'sta', 'col', 'riv', 'ev', 'pref', 'brand']) delete o[k]; o.goal = a; o.st.sat.mars = 2; assert(G.load(o)); assert(GOALS[G.s.goal].n.startsWith(n), a + ' ' + GOALS[G.s.goal].n); assert.strictEqual(G.s.col.pop, 6); G.tick(); } }
+// Ateliers et série
+{ G.rnd = () => .5; const s = G.s = G.fresh(); s.money = 1000; s.tech.faucon = 1; s.lvl.usine = 3; s.lines = []; assert.strictEqual(G.quote('r', 'faucon').cost, 30); assert.strictEqual(G.quote('r', 'faucon').days, 16);
+  assert(G.shopUp('moteur')); s.parts.moteur = 4.5; s.parts.coque = 9; const q = G.quote('r', 'faucon'); assert.strictEqual(q.cost, 15); assert.strictEqual(q.days, 10); const m = s.money; assert(G.make('r', 'faucon')); assert.strictEqual(s.money, m - 15); assert.strictEqual(s.parts.moteur, .5); assert.strictEqual(s.parts.coque, 5);
+  for (let i = 0; i < 90; i++) { s.ev = null; G.tick(); } assert.strictEqual(s.parts.moteur, G.room('moteur')); assert(G.partRev() > 0); assert(G.sellParts('moteur') > 40); assert.strictEqual(s.parts.moteur, 0); assert.strictEqual(G.sellParts('elec'), 0);
+  s.lines = []; s.sats = {}; s.auto['s:meteo'] = true; for (let i = 0; i < 40; i++) G.factory(); assert.strictEqual(s.lines.length, 1); s.money = 2; s.lines = []; G.factory(); assert.strictEqual(s.lines.length, 0);
+  const o = JSON.parse(JSON.stringify(s)); delete o.parts; delete o.shop; delete o.auto; assert(G.load(o)); G.tick(); assert(Number.isFinite(G.s.money)); }
 let won = 0, saved = 0;
-for (let i = 1; i <= 20; i++) { const w = play(i, 6000); if (w.length >= 10) won++; console.log('partie', i, 'jours des objectifs :', w.join(' '), '| argent', Math.round(G.s.money)); }
+for (let i = 1; i <= 20; i++) { const w = play(i, 6000); if (G.s.st.sat.mars) won++; console.log('partie', i, 'jours des objectifs :', w.join(' '), '| argent', Math.round(G.s.money)); }
 assert(won >= 18, `seulement ${won}/20 parties arrivent sur Mars`);
 const c = JSON.parse(JSON.stringify(G.s)); assert(G.load(c)); assert(!G.load({ v: 2 })); assert(!G.load(null));
 console.log(`Sauvetages : ${saved}`); console.log(`OK : ${won}/20 parties arrivent sur Mars`);

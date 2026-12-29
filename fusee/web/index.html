@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <title>Cap Orbite</title>
 <meta name="claude:search" content="Jeu de gestion spatiale en français pour téléphone. Le joueur construit des fusées et des satellites, produit le carburant, choisit la fonction de chaque satellite, signe des contrats, lance, récupère et met à jour ses fusées, puis fait évoluer sa base jusqu'à Mars. Lancements, atterrissages et arrivées sur la Lune et Mars en cinématiques. Scène illustrée de base de lancement au crépuscule. Genre tycoon, simulation d'entreprise de fusées.">
-<meta name="version" content="1.5">
-<meta name="nouveautes" content="Onglet Options : recommencer une partie, ou reprendre la précédente|Prêts de l’État et d’investisseurs privés, brevets et inventions|Constellations : des abonnements chaque jour|Visites de la base, contrats mieux payés, pertes amorties">
+<meta name="version" content="1.6">
+<meta name="nouveautes" content="Astronautes, touristes et capsule habitée|Station spatiale à assembler et colonie sur Mars|Atterrissage au doigt, avec entraînement|Usine : ateliers, pièces et fabrication en série|Rivaux, événements surprises, nom et couleurs de vos fusées">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Barlow:wght@400;500;600&display=swap">
 <style>
@@ -62,6 +62,9 @@ nav i{position:absolute;top:6px;right:calc(50% - 20px);width:9px;height:9px;bord
 textarea{width:100%;height:80px;font-size:16px;margin:10px 0;border:1px solid #8aa0a3;border-radius:8px;padding:8px;user-select:text;-webkit-user-select:text}
 @media(max-height:560px){#scene{min-height:140px;flex-basis:30%}}
 .seg{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:8px;margin-bottom:16px}.dots{display:inline-flex;gap:4px;margin-left:10px;vertical-align:middle}.dots i{width:12px;height:12px;border-radius:3px;background:#cfdad8;box-shadow:inset 0 1px 2px #0c2a3155}.dots i.on{background:linear-gradient(#ff7a5c,#c9341b)}
+.ev{background:var(--grain),linear-gradient(#fff4e2,#ffe3c2);box-shadow:inset 0 0 0 1px #d99a5a66,0 2px 6px #0c2a3130;border-radius:12px;padding:14px;margin:0 0 18px}.ev .p{color:#5b4632}
+.sw{display:flex;gap:6px}.sw button{width:44px;height:44px;padding:5px;border:2px solid var(--line);border-radius:10px;background:#fff}.sw button[aria-pressed=true]{border-color:var(--ink)}.sw i{display:block;width:100%;height:100%;border-radius:6px;box-shadow:inset 0 1px #ffffff80,inset 0 0 0 1px #0c2a3130}.sw svg{width:100%;height:100%;display:block}
+.b small{font-size:13px;font-weight:500}.seg .b{padding:6px 4px}input{width:100%;height:48px;font:600 20px Barlow,Roboto,sans-serif;margin:10px 0 14px;border:1px solid #8aa0a3;border-radius:8px;padding:0 12px;user-select:text;-webkit-user-select:text}
 /* matière : grain, relief des boutons, vignettes éclairées */
 main{background:linear-gradient(#ffffffa6,#f6f9f7a6),var(--grain),#fff}
 #app.fly #toast,#app.fly #hud{display:none}
