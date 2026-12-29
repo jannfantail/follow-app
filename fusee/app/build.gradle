@@ -1,0 +1,19 @@
+plugins { id 'com.android.application' }
+
+android {
+    namespace 'ch.caporbite.jeu'
+    compileSdk 34
+    defaultConfig {
+        applicationId 'ch.caporbite.jeu'
+        minSdk 26
+        targetSdk 34
+        versionCode 1
+        versionName '1.0'
+    }
+    // Le jeu lui-même : fusee/web, embarqué tel quel dans l'APK
+    sourceSets.main.assets.srcDirs = ['../web']
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_1_8
+        targetCompatibility JavaVersion.VERSION_1_8
+    }
+}

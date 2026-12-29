@@ -1,0 +1,238 @@
+// Règles du jeu : aucune dépendance à l'affichage (testé par ../test/sim.js).
+const ORBITS = {
+  leo:  { n: 'orbite basse', k: 1 },
+  meo:  { n: 'orbite moyenne', k: .5 },
+  geo:  { n: 'orbite géostationnaire', k: .35 },
+  lune: { n: 'Lune', k: .25 },
+  mars: { n: 'Mars', k: .15 },
+};
+const ROCKETS = {
+  moineau: { n: 'Moineau', cap: 0.7, cost: 6, days: 8, fuel: 'k', t: 20, rel: .84, d: 'Petite et bon marché, à usage unique.' },
+  faucon:  { n: 'Faucon', cap: 12, cost: 30, days: 16, fuel: 'k', t: 120, rel: .87, tech: 'faucon', re: 1, d: 'La polyvalente. Premier étage récupérable.' },
+  lourd:   { n: 'Faucon lourd', cap: 40, cost: 75, days: 26, fuel: 'k', t: 340, rel: .87, tech: 'lourd', re: 1, d: 'Trois premiers étages côte à côte.' },
+  condor:  { n: 'Condor', cap: 110, cost: 120, days: 36, fuel: 'm', t: 900, rel: .82, tech: 'condor', re: 1, d: 'Géante au méthane, taillée pour Mars.' },
+};
+const SATS = {
+  meteo:    { n: 'Météo', t: .5, o: 'leo', cost: 3, days: 6, rev: .16, life: 360, d: 'Vend des prévisions.' },
+  obs:      { n: 'Observation', t: .6, o: 'leo', cost: 5, days: 8, rev: .28, life: 360, tech: 'obs', d: 'Photographie la Terre.' },
+  nav:      { n: 'Navigation', t: 2.5, o: 'meo', cost: 14, days: 10, rev: .65, life: 600, tech: 'nav', d: 'Guide voitures et bateaux.' },
+  telecom:  { n: 'Télécom', t: 4, o: 'geo', cost: 28, days: 14, rev: 1.5, life: 600, tech: 'telecom', d: 'Télévision et téléphone.' },
+  internet: { n: 'Internet', t: 10, o: 'leo', cost: 18, days: 10, rev: .5, life: 420, tech: 'internet', d: 'Lot de 20 satellites. Chaque lot actif renforce les autres.' },
+  science:  { n: 'Télescope', t: 5, o: 'leo', cost: 35, days: 18, rev: 0, sci: .8, life: 700, tech: 'science', d: 'Rapporte de la recherche, pas d’argent.' },
+  lune:     { n: 'Module lunaire', t: 8, o: 'lune', cost: 90, days: 28, rev: 2.5, sci: 1, life: 900, tech: 'lune', d: 'Station scientifique sur la Lune.' },
+  mars:     { n: 'Habitat martien', t: 14, o: 'mars', cost: 220, days: 45, rev: 6, sci: 3, life: 2000, tech: 'mars', d: 'Le premier foyer sur Mars.' },
+};
+const TECHS = {
+  obs:     { n: 'Imagerie fine', c: 10, d: 'Débloque les satellites d’observation.' },
+  avio:    { n: 'Avionique fiable', c: 14, d: '+5 points de réussite au lancement.' },
+  faucon:  { n: 'Fusée Faucon', c: 25, d: 'Débloque une fusée de 12 t.' },
+  nav:     { n: 'Horloges atomiques', c: 40, r: ['faucon'], d: 'Débloque les satellites de navigation.' },
+  telecom: { n: 'Relais géostationnaire', c: 50, r: ['faucon'], d: 'Débloque les satellites télécom.' },
+  longue:  { n: 'Panneaux solaires durables', c: 60, d: 'Vos prochains satellites vivent 50 % plus longtemps.' },
+  recup:   { n: 'Récupération des étages', c: 65, r: ['faucon'], d: '80 % des premiers étages reviennent se poser.' },
+  moteurs: { n: 'Moteurs éprouvés', c: 65, r: ['avio'], d: '+6 points de réussite au lancement.' },
+  science: { n: 'Optique spatiale', c: 50, r: ['obs', 'faucon'], d: 'Débloque le télescope.' },
+  internet:{ n: 'Constellation', c: 95, r: ['recup'], d: 'Débloque les lots de satellites internet.' },
+  lourd:   { n: 'Faucon lourd', c: 140, r: ['recup'], d: 'Débloque une fusée de 40 t.' },
+  rapide:  { n: 'Remise en état rapide', c: 150, r: ['recup'], d: '96 % de récupération, révision deux fois plus courte.' },
+  metha:   { n: 'Filière méthane', c: 180, r: ['moteurs', 'recup'], d: 'Débloque la production de méthane.' },
+  lune:    { n: 'Alunissage', c: 230, r: ['lourd', 'science'], d: 'Débloque le module lunaire.' },
+  condor:  { n: 'Fusée Condor', c: 300, r: ['metha', 'rapide'], d: 'Débloque une fusée géante de 110 t.' },
+  mars:    { n: 'Habitat pressurisé', c: 480, r: ['condor', 'lune'], d: 'Débloque l’habitat martien.' },
+};
+// v = valeur par niveau, c = prix du niveau suivant
+const BUILD = {
+  usine: { n: 'Lignes d’assemblage', v: [1, 2, 3, 4], c: [18, 60, 140], u: 'chantiers à la fois' },
+  labo:  { n: 'Laboratoire', v: [.15, .4, .9, 1.8, 3.5], c: [12, 35, 90, 200], u: 'recherche par jour' },
+  pas:   { n: 'Pas de tir', v: [6, 4, 2, 1], c: [15, 40, 90], u: 'jours entre deux tirs' },
+  raffk: { n: 'Raffinerie de kérosène', v: [2, 7, 16, 32, 60], c: [8, 22, 55, 120], u: 't par jour' },
+  cuvek: { n: 'Cuves de kérosène', v: [60, 180, 450, 1000, 2500], c: [6, 18, 45, 100], u: 't stockées' },
+  raffm: { n: 'Usine de méthane', v: [8, 20, 40, 80], c: [30, 70, 140], u: 't par jour', tech: 'metha' },
+  cuvem: { n: 'Cuves de méthane', v: [200, 500, 1200, 3000], c: [20, 50, 110], u: 't stockées', tech: 'metha' },
+};
+const FUEL = {
+  k: { n: 'Kérosène et oxygène', raff: 'raffk', cuve: 'cuvek', make: .04, buy: .12 },
+  m: { n: 'Méthane et oxygène', raff: 'raffm', cuve: 'cuvem', make: .03, buy: .1, tech: 'metha' },
+};
+const WEATHER = {
+  calme: { n: 'Ciel calme', p: 0 }, vent: { n: 'Vent fort', p: .08 }, orage: { n: 'Orage, tir interdit', p: 1 },
+};
+const active = (s, f) => s.orbit.filter(o => !f || o.f === f).length;
+const GOALS = [
+  { n: 'Placez un satellite en orbite', h: 'Attendez que l’atelier livre le satellite météo, puis ouvrez Tir.', m: 12, s: 8, g: s => [s.st.ok, 1] },
+  { n: 'Honorez un contrat', h: 'Signez une offre dans Base, fabriquez le satellite demandé et lancez-le.', m: 10, s: 5, g: s => [s.st.contracts, 1] },
+  { n: 'Exploitez 3 satellites à la fois', h: 'Vos satellites hors contrat rapportent chaque jour.', m: 15, s: 10, g: s => [active(s), 3] },
+  { n: 'Lancez une Faucon', h: 'Recherchez-la au labo. Il faut 120 t de kérosène : agrandissez les cuves.', m: 35, s: 12, g: s => [s.st.fly.faucon || 0, 1] },
+  { n: 'Récupérez un premier étage', h: 'Recherchez la récupération, puis lancez une Faucon.', m: 25, s: 15, g: s => [s.st.recov, 1] },
+  { n: 'Variez : 4 fonctions en service', h: 'Météo, observation, navigation, télécom, internet, télescope.', m: 40, s: 20, g: s => [new Set(s.orbit.map(o => o.f)).size, 4] },
+  { n: 'Déployez 5 lots internet', h: 'La réutilisation des étages rend la constellation rentable.', m: 60, s: 30, g: s => [active(s, 'internet'), 5] },
+  { n: 'Posez un module sur la Lune', h: 'Il pèse 8 t : il faut une Faucon lourd.', m: 150, s: 60, g: s => [s.st.sat.lune || 0, 1] },
+  { n: 'Faites voler la Condor', h: 'Elle consomme 900 t de méthane.', m: 150, s: 80, g: s => [s.st.fly.condor || 0, 1] },
+  { n: 'Installez un habitat sur Mars', h: 'Le but ultime. Seule la Condor peut l’emporter.', m: 500, s: 200, g: s => [s.st.sat.mars || 0, 1] },
+  { n: 'Bâtissez une ville : 4 habitats martiens', h: 'Votre entreprise est entrée dans l’histoire. Continuez !', m: 1000, s: 0, g: s => [s.st.sat.mars || 0, 4] },
+];
+const CLIENTS = ['Institut Alizé', 'Coopérative Hélion', 'Agence Boréale', 'Groupe Mistral', 'Réseau Pélican', 'Université du Cap', 'Ports du Ponant', 'Studio Zénith'];
+const LOAN = 40, LOAN_MAX = 160;
+
+const G = {
+  s: null, rnd: Math.random, say: () => {},
+  fresh() {
+    return { v: 1, day: 1, money: 45, debt: 0, sci: 0, rep: 50, fuel: { k: 25, m: 0 }, on: { k: true, m: true },
+      lvl: { usine: 0, labo: 0, pas: 0, raffk: 0, cuvek: 0, raffm: 0, cuvem: 0 }, tech: {}, id: 10,
+      lines: [{ k: 's', id: 'meteo', left: 3, tot: 6 }], rockets: [{ u: 1, id: 'moineau', fl: 0 }], fix: [], sats: {}, orbit: [],
+      offers: [], jobs: [], goal: 0, wx: 'calme', pad: 0, load: { u: 1, sats: {}, ins: false },
+      st: { launch: 0, ok: 0, recov: 0, contracts: 0, fly: {}, sat: {} } };
+  },
+  has(x) { return !x.tech || !!this.s.tech[x.tech]; },
+  val(b) { return BUILD[b].v[this.s.lvl[b]]; },
+  pay(c) { if (this.s.money < c) return false; this.s.money -= c; return true; },
+
+  // --- production ---
+  make(k, id) {
+    const s = this.s, x = (k === 'r' ? ROCKETS : SATS)[id];
+    if (!this.has(x) || s.lines.length >= this.val('usine') || !this.pay(x.cost)) return false;
+    s.lines.push({ k, id, left: x.days, tot: x.days }); return true;
+  },
+  upgrade(b) {
+    const s = this.s, x = BUILD[b], c = x.c[s.lvl[b]];
+    if (c === undefined || !this.has(x) || !this.pay(c)) return false;
+    s.lvl[b]++; return true;
+  },
+  research(id) {
+    const s = this.s, x = TECHS[id];
+    if (s.tech[id] || !this.open(id) || s.sci < x.c) return false;
+    s.sci -= x.c; s.tech[id] = 1; return true;
+  },
+  open(id) { return (TECHS[id].r || []).every(r => this.s.tech[r]); },
+  buyFuel(f, t) {
+    const s = this.s, room = this.val(FUEL[f].cuve) - s.fuel[f]; t = Math.min(t, room);
+    if (t <= 0 || !this.has(FUEL[f]) || !this.pay(t * FUEL[f].buy)) return false;
+    s.fuel[f] += t; return true;
+  },
+  borrow() { const s = this.s; if (s.debt + LOAN > LOAN_MAX) return false; s.debt += LOAN; s.money += LOAN; return true; },
+  repay() { const s = this.s, a = Math.min(LOAN, s.debt, Math.max(0, s.money)); if (a <= 0) return false; s.debt -= a; s.money -= a; return true; },
+  // Filet de sécurité : plus d'argent, plus de crédit.
+  rescue() { const s = this.s; if (!this.broke()) return false; s.money = 40; s.debt = 80; s.rep = Math.max(10, s.rep - 25); return true; },
+  broke() { return this.s.money < 10 && this.s.debt + LOAN > LOAN_MAX; },
+
+  // --- contrats ---
+  offer() {
+    const s = this.s, ids = Object.keys(SATS).filter(i => i !== 'mars' && this.has(SATS[i]));
+    // les fonctions récentes sont plus demandées
+    const f = ids[Math.floor(Math.sqrt(this.rnd()) * ids.length)], x = SATS[f];
+    const r = Object.values(ROCKETS).find(r => this.has(r) && r.cap * ORBITS[x.o].k >= x.t);
+    if (!r) return;
+    const c = x.cost + r.cost + r.t * FUEL[r.fuel].buy;
+    s.offers.push({ i: s.id++, f, who: CLIENTS[Math.floor(this.rnd() * CLIENTS.length)],
+      pay: Math.round(c * (1.2 + s.rep / 250 + this.rnd() * .25)), days: x.days + r.days + 40 + Math.floor(this.rnd() * 30), ttl: 25 });
+  },
+  sign(i) {
+    const s = this.s, k = s.offers.findIndex(o => o.i === i); if (k < 0 || s.jobs.length >= 4) return false;
+    const o = s.offers.splice(k, 1)[0], adv = Math.round(o.pay * .25);
+    s.money += adv; s.jobs.push({ i: o.i, f: o.f, who: o.who, pay: o.pay - adv, adv, left: o.days }); return true;
+  },
+
+  // --- lancement ---
+  plan() {
+    const s = this.s, r = s.rockets.find(r => r.u === s.load.u), e = [];
+    const list = Object.entries(s.load.sats).filter(([f, n]) => n > 0);
+    const mass = list.reduce((a, [f, n]) => a + SATS[f].t * n, 0), orb = list.length ? SATS[list[0][0]].o : 'leo';
+    if (!r) return { ok: false, e: ['Choisissez une fusée'], mass, orb, list };
+    const R = ROCKETS[r.id], cap = R.cap * ORBITS[orb].k;
+    if (!list.length) e.push('Chargez au moins un satellite');
+    if (list.some(([f]) => SATS[f].o !== orb)) e.push('Tous les satellites doivent viser la même destination');
+    if (mass > cap + 1e-9) e.push('Charge trop lourde pour cette destination');
+    if (s.fuel[R.fuel] < R.t) e.push(`Il manque ${Math.ceil(R.t - s.fuel[R.fuel])} t de ${R.fuel === 'k' ? 'kérosène' : 'méthane'}`);
+    if (s.pad > 0) e.push(`Pas de tir en révision : ${s.pad} j`);
+    if (s.wx === 'orage') e.push('Orage sur la base : attendez');
+    const value = list.reduce((a, [f, n]) => a + SATS[f].cost * n, 0) + R.cost, ins = Math.round(value * 1.2) / 10;
+    if (s.load.ins && s.money < ins) e.push('Pas assez d’argent pour l’assurance');
+    const p = Math.max(.05, Math.min(.985, R.rel + (s.tech.avio ? .05 : 0) + (s.tech.moteurs ? .06 : 0) + Math.min(.1, (s.st.fly[r.id] || 0) * .012) - (s.wx === 'vent' ? .08 : 0)));
+    return { ok: !e.length, e, r, R, cap, mass, orb, list, p, ins, value };
+  },
+  // Tire au sort l'issue ; rien n'est modifié avant land().
+  roll() {
+    const s = this.s, p = this.plan(); if (!p.ok) return null;
+    const ok = this.rnd() < p.p;
+    const back = ok && !!p.R.re && !!s.tech.recup && this.rnd() < (s.tech.rapide ? .96 : .8);
+    return { ...p, win: ok, back };
+  },
+  land(o) {
+    const s = this.s, out = [], R = o.R;
+    if (s.load.ins) s.money -= o.ins;
+    s.fuel[R.fuel] -= R.t; s.pad = this.val('pas'); s.st.launch++;
+    s.rockets = s.rockets.filter(r => r !== o.r);
+    const first = !s.st.fly[o.r.id];
+    s.st.fly[o.r.id] = (s.st.fly[o.r.id] || 0) + 1;
+    for (const [f, n] of o.list) s.sats[f] -= n;
+    if (o.win) {
+      let sci = 4 + (first ? 8 : 0); s.st.ok++; s.rep = Math.min(100, s.rep + 2);
+      for (const [f, n] of o.list) for (let i = 0; i < n; i++) {
+        if (!s.st.sat[f]) sci += 6;
+        s.st.sat[f] = (s.st.sat[f] || 0) + 1;
+        const j = s.jobs.filter(j => j.f === f).sort((a, b) => a.left - b.left)[0];
+        if (j) { s.jobs.splice(s.jobs.indexOf(j), 1); s.money += j.pay; s.st.contracts++; s.rep = Math.min(100, s.rep + 3); out.push(`${SATS[f].n} livré à ${j.who} : +${fmt(j.pay)}`); }
+        else { const L = Math.round(SATS[f].life * (s.tech.longue ? 1.5 : 1)); s.orbit.push({ f, left: L, tot: L }); out.push(`${SATS[f].n} en service pour vous${SATS[f].rev ? ` : ${fmt(this.rev(f))} par jour` : ''}`); }
+      }
+      s.sci += sci; out.push(`+${sci} points de recherche`);
+      if (o.back) {
+        const fl = o.r.fl + 1; s.st.recov++;
+        if (fl >= 10) out.push('Étage récupéré, puis retiré après 10 vols');
+        else { s.fix.push({ id: o.r.id, fl, left: Math.ceil(R.days * (s.tech.rapide ? .15 : .35)), pay: Math.round(R.cost * 1.5) / 10 }); out.push(`Premier étage récupéré (vol n° ${fl}), révision lancée`); }
+      } else if (R.re && s.tech.recup) out.push('Premier étage perdu à l’atterrissage');
+    } else {
+      s.rep = Math.max(0, s.rep - 6); s.sci += 6; out.push('Fusée et satellites détruits', 'L’enquête rapporte 6 points de recherche');
+      if (s.load.ins) { const a = Math.round(o.value * .8); s.money += a; out.push(`L’assurance verse ${fmt(a)}`); }
+    }
+    s.load = { u: s.rockets[0] ? s.rockets[0].u : 0, sats: {}, ins: s.load.ins };
+    return out;
+  },
+
+  // --- économie quotidienne ---
+  rev(f) { return SATS[f].rev * (f === 'internet' ? Math.min(2.5, 1 + .06 * active(this.s, 'internet')) : 1); },
+  upkeep() { return .05 + Object.values(this.s.lvl).reduce((a, b) => a + b, 0) * .06; },
+  income() { return this.s.orbit.reduce((a, o) => a + this.rev(o.f), 0); },
+  net() { const s = this.s; return this.income() - this.upkeep() - s.debt * .001; },
+  sciDay() { return this.val('labo') + this.s.orbit.reduce((a, o) => a + (SATS[o.f].sci || 0), 0); },
+  tick() {
+    const s = this.s; s.day++;
+    s.money += this.net(); s.sci += this.sciDay(); if (s.pad > 0) s.pad--;
+    for (const f in FUEL) if (s.on[f] && this.has(FUEL[f])) {
+      const q = Math.min(this.val(FUEL[f].raff), this.val(FUEL[f].cuve) - s.fuel[f], Math.max(0, s.money) / FUEL[f].make);
+      if (q > 0) { s.fuel[f] += q; s.money -= q * FUEL[f].make; }
+    }
+    for (const l of s.lines) if (--l.left <= 0) {
+      if (l.k === 'r') { const u = s.id++; s.rockets.push({ u, id: l.id, fl: 0 }); if (!s.rockets.some(r => r.u === s.load.u)) s.load.u = u; this.say(`${ROCKETS[l.id].n} sortie d’usine`); }
+      else { s.sats[l.id] = (s.sats[l.id] || 0) + 1; this.say(`Satellite prêt : ${SATS[l.id].n}`); }
+    }
+    s.lines = s.lines.filter(l => l.left > 0);
+    for (const x of s.fix) {
+      if (x.left > 0) x.left--;
+      // la révision est réglée à la fin ; faute d'argent, l'étage attend
+      if (x.left <= 0 && this.pay(x.pay)) { const u = s.id++; s.rockets.push({ u, id: x.id, fl: x.fl }); x.done = 1; if (!s.rockets.some(r => r.u === s.load.u)) s.load.u = u; this.say(`${ROCKETS[x.id].n} révisée, prête à revoler`); }
+    }
+    s.fix = s.fix.filter(x => !x.done);
+    for (const o of s.orbit) if (--o.left <= 0) this.say(`Fin de vie : ${SATS[o.f].n}`);
+    s.orbit = s.orbit.filter(o => o.left > 0);
+    for (const j of s.jobs) if (--j.left <= 0) { s.money -= j.adv; s.rep = Math.max(0, s.rep - 8); this.say(`Contrat manqué : ${j.who} reprend son avance (${fmt(j.adv)})`); }
+    s.jobs = s.jobs.filter(j => j.left > 0);
+    for (const o of s.offers) o.ttl--;
+    s.offers = s.offers.filter(o => o.ttl > 0);
+    if (s.offers.length < 3 && (s.day % 7 === 2 || !s.offers.length)) this.offer();
+    if (s.day % 3 === 0) { const r = this.rnd(); s.wx = r < .68 ? 'calme' : r < .9 ? 'vent' : 'orage'; }
+    this.goals();
+  },
+  goals() {
+    const s = this.s, g = GOALS[s.goal]; if (!g) return;
+    const [a, b] = g.g(s);
+    if (a >= b) { s.goal++; s.money += g.m; s.sci += g.s; this.say(`Objectif atteint : +${fmt(g.m)}${g.s ? ` et +${g.s} recherche` : ''}`); }
+  },
+  load(o) {
+    if (!o || o.v !== 1 || typeof o.money !== 'number' || !Array.isArray(o.orbit) || !o.lvl || !o.st) return false;
+    const f = this.fresh();
+    this.s = { ...f, ...o, lvl: { ...f.lvl, ...o.lvl }, st: { ...f.st, ...o.st }, fuel: { ...f.fuel, ...o.fuel } };
+    return true;
+  },
+};
+function fmt(x) { const a = Math.abs(x); return x.toLocaleString('fr-FR', { minimumFractionDigits: 0, maximumFractionDigits: a >= 100 ? 0 : a < 1 ? 2 : 1 }) + ' M$'; }
+if (typeof module !== 'undefined') module.exports = { G, SATS, ROCKETS, TECHS, BUILD, GOALS, FUEL, ORBITS };
