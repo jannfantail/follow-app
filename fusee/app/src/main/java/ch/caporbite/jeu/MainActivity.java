@@ -3,6 +3,8 @@ package ch.caporbite.jeu;
 import android.app.Activity;
 import android.os.Bundle;
 import android.os.SystemClock;
+import android.view.ViewGroup;
+import android.webkit.RenderProcessGoneDetail;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
@@ -17,6 +19,7 @@ public class MainActivity extends Activity {
     private Updater updater;
     private boolean ready, checking;
     private long lastCheck = -EVERY;
+    private static long lastGone = -60000;
 
     @Override
     protected void onCreate(Bundle state) {
@@ -42,11 +45,24 @@ public class MainActivity extends Activity {
                 if (!"true".equals(ok) && updater.reject()) load();
             });
         }
+
+        /** Android a coupé le moteur d'affichage (souvent faute de mémoire) : on relance le jeu au lieu de planter. */
+        @Override
+        public boolean onRenderProcessGone(WebView v, RenderProcessGoneDetail detail) {
+            long now = SystemClock.elapsedRealtime();
+            boolean again = now - lastGone < 30000;
+            lastGone = now;
+            ((ViewGroup) v.getParent()).removeView(v);
+            v.destroy();
+            web = null;
+            if (again && detail.didCrash() && !updater.reject()) finish(); else recreate();
+            return true;
+        }
     }
 
     private void load() {
         ready = false;
-        web.loadDataWithBaseURL(PAGE, updater.html(), "text/html", "utf-8", PAGE);
+        if (web != null) web.loadDataWithBaseURL(PAGE, updater.html(), "text/html", "utf-8", PAGE);
     }
 
     private void check() {
@@ -59,20 +75,21 @@ public class MainActivity extends Activity {
             runOnUiThread(() -> {
                 checking = false;
                 ready |= found;
-                if (found && !isDestroyed()) web.evaluateJavascript("window.capOrbite && capOrbite.updateReady && capOrbite.updateReady()", null);
+                if (found && web != null && !isDestroyed()) web.evaluateJavascript("window.capOrbite && capOrbite.updateReady && capOrbite.updateReady()", null);
             });
         }).start();
     }
 
     @Override
     protected void onPause() {
-        web.onPause(); // met le temps du jeu et le son en pause
+        if (web != null) web.onPause(); // met le temps du jeu et le son en pause
         super.onPause();
     }
 
     @Override
     protected void onResume() {
         super.onResume();
+        if (web == null) return;
         web.onResume();
         // au retour dans le jeu : enregistrer la partie puis passer à la nouvelle version,
         // sauf pendant un lancement
@@ -84,7 +101,7 @@ public class MainActivity extends Activity {
 
     @Override
     protected void onDestroy() {
-        web.destroy();
+        if (web != null) web.destroy();
         super.onDestroy();
     }
 }

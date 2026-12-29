@@ -13,7 +13,7 @@ du carburant et des satellites (chacun avec sa fonction), les lancer, et évolue
 ## Publier une mise à jour
 
 ```
-node fusee/outils/version.js 1.4 "Première nouveauté" "Deuxième nouveauté"
+node fusee/outils/version.js 1.6 "Première nouveauté" "Deuxième nouveauté"
 ```
 
 puis valider et pousser `fusee/web`. Les apps installées vérifient au lancement (et toutes les 30 minutes au retour dans

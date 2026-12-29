@@ -1,6 +1,6 @@
 {
 const $ = id => document.getElementById(id), KEY = 'cap-orbite-v1', DAY = 2000;
-let tab = 'base', speed = 1, acc = 0, flight = null, down = false, dirty = true, last = {}, wipe = 0, muted = false, sub = 'tech', bsub = 'jeu';
+let tab = 'base', speed = 1, acc = 0, flight = null, down = false, dirty = true, last = {}, muted = false, sub = 'tech', bsub = 'jeu';
 
 /* ---------- dessins : une seule source SVG, pour les listes et pour la scène ---------- */
 const SHAPES = { // demi-largeur, hauteur totale, hauteur du premier étage, couleur
@@ -71,8 +71,16 @@ function upg(b) {
 }
 const PAGES = {
   base() {
-    const todo = G.s.finds.length, seg = [['jeu', 'Mission'], ['fin', 'Argent']].map(([i, n]) => `<button class="b ${bsub === i ? '' : 'alt'}" data-a="bsub" data-v="${i}" aria-pressed="${bsub === i}">${n}${i === 'fin' && todo ? ` (${todo})` : ''}</button>`).join('');
-    return `<div class="seg">${seg}</div>` + (bsub === 'fin' ? PAGES.argent() : PAGES.mission());
+    const todo = G.s.finds.length, seg = [['jeu', 'Mission'], ['fin', 'Argent'], ['opt', 'Options']].map(([i, n]) => `<button class="b ${bsub === i ? '' : 'alt'}" data-a="bsub" data-v="${i}" aria-pressed="${bsub === i}">${n}${i === 'fin' && todo ? ` (${todo})` : ''}</button>`).join('');
+    return `<div class="seg">${seg}</div>` + (bsub === 'fin' ? PAGES.argent() : bsub === 'opt' ? PAGES.options() : PAGES.mission());
+  },
+  options() {
+    const old = before();
+    return '<h2>Partie</h2>' + row('', 'Nouvelle partie', `Repartir de zéro au jour 1. Vous en êtes au jour ${G.s.day}.`, btn('ask0', '', 'Recommencer', 0, 'hot'))
+      + (old ? row('', 'Partie précédente', `Jour ${old.day}, ${fmt(old.money)} en caisse. Elle prendra la place de la partie en cours, que vous pourrez reprendre de la même façon.`, btn('swap', '', 'Reprendre', 0, 'alt')) : '')
+      + row('', 'Sauvegarde', 'Un code pour garder votre partie ou la passer sur un autre téléphone.', btn('save', '', 'Copier ou charger', 0, 'alt'))
+      + '<h2>Réglages</h2>' + row('', 'Cinématiques', G.s.cine === 'court' ? 'Courtes' : 'Longues', btn('cine', '', 'Changer', 0, 'alt')) + row('', 'Son', muted ? 'Coupé' : 'Activé', btn('mute', '', muted ? 'Activer' : 'Couper', 0, 'alt')) + row('', 'Intro', 'La cinématique d’ouverture', btn('intro', '', 'Revoir', 0, 'alt'))
+      + `<p class="p" style="margin-top:12px">Cap Orbite ${meta('version')}</p>`;
   },
   argent() {
     const s = G.s, line = (n, v) => v ? `<span>${n} : ${v > 0 ? '+' : '−'}${fmt(Math.abs(v))}</span><br>` : '';
@@ -95,7 +103,6 @@ const PAGES = {
     if (s.jobs.length) h += '<h2>Contrats en cours</h2>' + s.jobs.map(j => row(satArt(j.f), SATS[j.f].n, `${esc(j.who)}<br><span class="${j.left < 20 ? 'bad' : ''}">${j.left} jours restants</span>, ${s.sats[j.f] ? 'satellite prêt' : s.lines.some(l => l.id === j.f) ? 'satellite en fabrication' : 'satellite à fabriquer'}`, `<b class="num" style="font-size:20px">${fmt(j.pay)}</b>`)).join('');
     h += '<h2>Offres des clients</h2>' + (s.offers.map(o => row(satArt(o.f), SATS[o.f].n, `${esc(o.who)}<br>${fmt(o.pay)}, dont 25 % à la signature. À lancer sous ${o.days} jours.`, btn('sign', o.i, 'Signer', s.jobs.length >= 4))).join('') || '<p class="p">Une nouvelle offre arrive dans quelques jours.</p>');
     if (G.broke()) h += row('', 'Plus d’argent ?', 'Un plan de sauvetage vous attend.', btn('bsub', 'fin', 'Voir', 0, 'hot'));
-    h += `<h2>Partie</h2><div class="row">${btn('cine', '', G.s.cine === 'court' ? 'Cinématiques : courtes' : 'Cinématiques : longues', 0, 'alt')}${btn('intro', '', 'Revoir l’intro', 0, 'alt')}${btn('mute', '', muted ? 'Activer le son' : 'Couper le son', 0, 'alt')}${btn('save', '', 'Copier ou charger', 0, 'alt')}${btn('wipe', '', wipe ? 'Toucher encore pour effacer' : 'Recommencer', 0, wipe ? 'hot' : 'alt')}</div><p class="p" style="margin-top:12px">Cap Orbite ${meta('version')}</p>`;
     return h;
   },
   usine() {
@@ -182,6 +189,9 @@ function render() {
 }
 function toast(m) { const d = document.createElement('div'); d.textContent = m; $('toast').append(d); while ($('toast').children.length > 3) $('toast').firstChild.remove(); setTimeout(() => d.remove(), 3600); }
 function dialog(h) { $('dlg').firstElementChild.innerHTML = h; $('dlg').hidden = false; const b = $('dlg').querySelector('button'); if (b) b.focus({ preventScroll: true }); }
+const OLD = 'cap-orbite-avant';
+const keep = () => { try { localStorage.setItem(OLD, JSON.stringify(G.s)); } catch (e) { /* stockage indisponible */ } };
+const before = () => { try { const o = JSON.parse(localStorage.getItem(OLD)); return o && o.v === 1 && typeof o.money === 'number' ? o : null; } catch (e) { return null; } };
 const store = () => { try { localStorage.setItem(KEY, JSON.stringify(G.s)); } catch (e) { /* stockage indisponible : le code de sauvegarde reste possible */ } };
 
 const ACT = {
@@ -193,7 +203,9 @@ const ACT = {
   borrow: () => G.borrow(), repay: () => G.repay(), rescue: () => G.rescue(),
   rk(v) { G.s.load.u = +v; }, more(v) { const l = G.s.load.sats; l[v] = Math.min(G.s.sats[v], (l[v] || 0) + 1); }, less(v) { const l = G.s.load.sats; l[v] = Math.max(0, (l[v] || 0) - 1); },
   ins() { G.s.load.ins = !G.s.load.ins; }, go: launch, intro, cine() { G.s.cine = G.s.cine === 'court' ? 'long' : 'court'; }, mute() { muted = !muted; }, close() { $('dlg').hidden = true; },
-  wipe() { if (wipe) { wipe = 0; G.s = G.fresh(); toast('Nouvelle partie'); intro(); } else { wipe = 1; setTimeout(() => { wipe = 0; dirty = true; }, 4000); } },
+  ask0() { dialog(`<h2>Recommencer à zéro ?</h2><p>Vos fusées, satellites et recherches repartent du début. La partie du jour ${G.s.day} reste gardée dans Options tant que vous n’en recommencez pas une autre.</p><div class="row">${btn('close', '', 'Continuer ma partie', 0, 'alt')}${btn('wipe', '', 'Recommencer', 0, 'hot')}</div>`); },
+  wipe() { keep(); $('dlg').hidden = true; G.s = G.fresh(); bsub = 'jeu'; tab = 'base'; $('main').scrollTop = 0; store(); toast('Nouvelle partie'); intro(); },
+  swap() { const o = before(); if (!o) return; keep(); if (G.load(o)) { bsub = 'jeu'; $('main').scrollTop = 0; store(); toast(`Retour au jour ${G.s.day}`); } },
   save() { dialog(`<h2>Sauvegarde</h2><p>La partie est gardée automatiquement sur ce téléphone. Pour la déplacer, copiez ce code, puis collez-le sur l’autre appareil.</p><label for="code">Code de la partie</label><textarea id="code" spellcheck="false"></textarea><p id="codemsg" class="p"></p><div class="row">${btn('copy', '', 'Copier')}${btn('import', '', 'Charger ce code', 0, 'alt')}${btn('close', '', 'Fermer', 0, 'alt')}</div>`); $('code').value = btoa(JSON.stringify(G.s)); },
   copy() { $('code').select(); const m = t => { $('codemsg').textContent = t; }; const no = () => m('Copie refusée. Le code est sélectionné : copiez-le à la main.'); try { navigator.clipboard.writeText($('code').value).then(() => m('Code copié.'), no); } catch (e) { no(); } },
   import() { try { if (!G.load(JSON.parse(atob($('code').value.trim())))) throw 0; PAGES[tab](); $('dlg').hidden = true; toast('Partie chargée'); } catch (e) { $('codemsg').textContent = 'Ce code n’est pas valide. Vérifiez qu’il est complet.'; } },
