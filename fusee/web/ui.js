@@ -77,7 +77,7 @@ const PAGES = {
     h += `<h2>Finances</h2><div class="kv"><div><b>${dec(G.income())}</b><span>M$ gagnés par jour</span></div><div><b>${dec(G.upkeep() + s.debt * .001)}</b><span>M$ de frais par jour</span></div><div><b>${Math.round(s.rep)} / 100</b><span>réputation</span></div></div>`;
     h += row('', 'Banque', `Dette : ${fmt(s.debt)} sur ${fmt(LOAN_MAX)}. Intérêts de 0,1 % par jour.`, `<div class="row" style="flex-wrap:nowrap">${btn('borrow', '', '+' + LOAN, s.debt + LOAN > LOAN_MAX, 'alt')}${btn('repay', '', 'Rendre', !s.debt || s.money <= 0, 'alt')}</div>`);
     if (G.broke()) h += row('', 'Plan de sauvetage', 'Un investisseur remet 40 M$ en caisse et réduit la dette à 80 M$. Vous perdez 25 points de réputation.', btn('rescue', '', 'Accepter', 0, 'hot'));
-    h += `<h2>Partie</h2><div class="row">${btn('cine', '', G.s.cine === 'court' ? 'Cinématiques : courtes' : 'Cinématiques : longues', 0, 'alt')}${btn('intro', '', 'Revoir l’intro', 0, 'alt')}${btn('mute', '', muted ? 'Activer le son' : 'Couper le son', 0, 'alt')}${btn('save', '', 'Copier ou charger', 0, 'alt')}${btn('wipe', '', wipe ? 'Toucher encore pour effacer' : 'Recommencer', 0, wipe ? 'hot' : 'alt')}</div>`;
+    h += `<h2>Partie</h2><div class="row">${btn('cine', '', G.s.cine === 'court' ? 'Cinématiques : courtes' : 'Cinématiques : longues', 0, 'alt')}${btn('intro', '', 'Revoir l’intro', 0, 'alt')}${btn('mute', '', muted ? 'Activer le son' : 'Couper le son', 0, 'alt')}${btn('save', '', 'Copier ou charger', 0, 'alt')}${btn('wipe', '', wipe ? 'Toucher encore pour effacer' : 'Recommencer', 0, wipe ? 'hot' : 'alt')}</div><p class="p" style="margin-top:12px">Cap Orbite ${meta('version')}</p>`;
     return h;
   },
   usine() {
@@ -524,13 +524,19 @@ function loop(now) {
 }
 addEventListener('visibilitychange', () => { if (document.hidden) { store(); if (audio) audio.suspend(); } else if (audio) audio.resume(); });
 addEventListener('pagehide', store);
+// --- version et nouveautés ---
+const meta = n => document.querySelector(`meta[name=${n}]`).content;
+function whatsNew(had) {
+  const v = meta('version'); let old = null; try { old = localStorage.getItem('cap-orbite-version'); localStorage.setItem('cap-orbite-version', v); } catch (e) { return; }
+  if (had && old !== v) dialog(`<h2>Nouveautés de la version ${esc(v)}</h2><ul>${meta('nouveautes').split('|').map(x => `<li>${esc(x)}</li>`).join('')}</ul>${btn('close', '', 'Jouer', 0, 'big')}`);
+}
 function start(d) {
   G.say = toast; let raw = d && d.s; if (!raw) try { raw = JSON.parse(localStorage.getItem(KEY)); } catch (e) { raw = null; }
-  if (!G.load(raw)) G.s = G.fresh(); if (d && PAGES[d.tab]) tab = d.tab; if (d && d.speed !== undefined) speed = d.speed;
-  document.documentElement.style.setProperty('--grain', `url(${TEX.grain.toDataURL()})`); render(); if (!G.s.seen.intro && !calm.matches) intro(); requestAnimationFrame(loop); setTimeout(() => TEX.planet('earth'), 1500);
+  const had = G.load(raw); if (!had) G.s = G.fresh(); if (d && PAGES[d.tab]) tab = d.tab; if (d && d.speed !== undefined) speed = d.speed;
+  document.documentElement.style.setProperty('--grain', `url(${TEX.grain.toDataURL()})`); render(); if (!G.s.seen.intro && !calm.matches) intro(); whatsNew(had && !flight); requestAnimationFrame(loop); setTimeout(() => TEX.planet('earth'), 1500);
 }
 const hot = window.claude && window.claude.hot;
 if (hot && hot.snapshot) hot.snapshot(() => ({ s: G.s, tab, speed }));
 if (hot && hot.ready) hot.ready(start); else start(hot ? hot.data : {});
-window.capOrbite = { G, get flight() { return flight; } };
+window.capOrbite = { save: store, updateReady() { toast('Mise à jour téléchargée. Elle s’installera à votre prochain retour dans le jeu.'); }, G, get flight() { return flight; } };
 }

@@ -22,6 +22,8 @@ jobs:
           gradle-version: '8.4'
       - name: Test des règles du jeu
         run: node fusee/test/sim.js
+      - name: Empreintes de la mise à jour automatique
+        run: node fusee/outils/version.js --verifier
       - name: Build debug APK
         working-directory: fusee
         run: gradle assembleDebug
