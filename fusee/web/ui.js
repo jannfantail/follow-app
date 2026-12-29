@@ -1,6 +1,6 @@
 {
 const $ = id => document.getElementById(id), KEY = 'cap-orbite-v1', DAY = 2000;
-let tab = 'base', speed = 1, acc = 0, flight = null, down = false, dirty = true, last = {}, wipe = 0, muted = false, sub = 'tech';
+let tab = 'base', speed = 1, acc = 0, flight = null, down = false, dirty = true, last = {}, wipe = 0, muted = false, sub = 'tech', bsub = 'jeu';
 
 /* ---------- dessins : une seule source SVG, pour les listes et pour la scène ---------- */
 const SHAPES = { // demi-largeur, hauteur totale, hauteur du premier étage, couleur
@@ -63,6 +63,7 @@ const esc = s => String(s).replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';'
 const t0 = x => Math.floor(x).toLocaleString('fr-FR'), dec = x => x.toLocaleString('fr-FR', { maximumFractionDigits: 2 });
 const btn = (a, v, txt, off, cls = '') => `<button class="b ${cls}" data-a="${a}" data-v="${v}" ${off ? 'disabled' : ''}>${txt}</button>`;
 const bar = p => `<div class="bar"><i style="width:${Math.max(0, Math.min(100, p * 100)).toFixed(1)}%"></i></div>`;
+const dots = l => `<span class="dots" aria-label="niveau ${l} sur 3">${[1, 2, 3].map(i => `<i class="${i <= l ? 'on' : ''}"></i>`).join('')}</span>`;
 const row = (art, h, p, right = '', extra = '') => `<div class="r ${art ? '' : 'w'}">${art || ''}<div><h3>${h}</h3><div class="p">${p}</div>${extra}</div><div>${right}</div></div>`;
 function upg(b) {
   const s = G.s, x = BUILD[b], l = s.lvl[b], c = x.c[l], nx = x.v[l + 1];
@@ -70,13 +71,30 @@ function upg(b) {
 }
 const PAGES = {
   base() {
+    const todo = G.s.finds.length, seg = [['jeu', 'Mission'], ['fin', 'Argent']].map(([i, n]) => `<button class="b ${bsub === i ? '' : 'alt'}" data-a="bsub" data-v="${i}" aria-pressed="${bsub === i}">${n}${i === 'fin' && todo ? ` (${todo})` : ''}</button>`).join('');
+    return `<div class="seg">${seg}</div>` + (bsub === 'fin' ? PAGES.argent() : PAGES.mission());
+  },
+  argent() {
+    const s = G.s, line = (n, v) => v ? `<span>${n} : ${v > 0 ? '+' : '−'}${fmt(Math.abs(v))}</span><br>` : '';
+    let h = `<h2>Chaque jour</h2><div class="kv"><div><b>${dec(G.income())}</b><span>M$ gagnés</span></div><div><b>${dec(G.upkeep() + G.interest())}</b><span>M$ de frais</span></div><div><b>${Math.round(s.rep)} / 100</b><span>réputation</span></div></div>`;
+    h += `<p class="p">${line('Satellites et constellations', G.satRev())}${line('Brevets et licences', G.royal())}${line('Visites et boutique', G.val('visite'))}${line('Entretien', -G.upkeep())}${line('Intérêts', -G.interest())}</p>`;
+    if (G.broke()) h += row('', 'Plan de sauvetage', 'Un investisseur remet 40 M$ en caisse et réduit la dette bancaire à 80 M$. Vous perdez 10 points de réputation.', btn('rescue', '', 'Accepter', 0, 'hot'));
+    const c = BUILD.visite.c[s.lvl.visite], nx = BUILD.visite.v[s.lvl.visite + 1];
+    h += '<h2>Ouvrir au public</h2>' + row('', 'Visites et boutique', `${s.lvl.visite ? `+${fmt(G.val('visite'))} par jour` : 'Le public paie pour voir la base'}${c ? `, puis +${fmt(nx)}` : ' (maximum)'}`, c ? btn('upg', 'visite', fmt(c), s.money < c) : '<b class="good">Complet</b>');
+    h += '<h2>Inventions du labo</h2>' + (s.finds.map(x => row('', x.n, `Vendre tout de suite, ou louer ${fmt(x.rev)} par jour pendant ${FIND_LIFE} jours`, `<div class="row" style="flex-wrap:nowrap">${btn('sell', x.i, 'Vendre<br>' + fmt(x.sell), 0)}${btn('use', x.i, 'Louer<br>' + fmt(x.rev * FIND_LIFE), 0, 'alt')}</div>`)).join('') || `<p class="p">Le labo trouve une invention tous les ${FIND_EVERY} jours. Plus il est grand, plus elle vaut cher.</p>`);
+    h += s.deals.map(x => row('', x.n, `Louée : +${fmt(x.rev)} par jour, encore ${x.left} j`)).join('');
+    h += '<h2>Brevets</h2>' + (Object.keys(TECHS).filter(t => s.tech[t]).sort((a, b) => (s.pat[a] !== undefined) - (s.pat[b] !== undefined)).map(t => { const p = s.pat[t]; return row('', TECHS[t].n, p === undefined ? `Rapporterait ${fmt(G.patRev(t))} par jour, sans limite` : p ? `Dossier à l’examen, ${p} j` : `+${fmt(G.patRev(t))} par jour`, p === undefined ? btn('pat', t, 'Déposer<br>' + fmt(G.patCost(t)), s.money < G.patCost(t)) : p ? '' : '<b class="good">Accordé</b>'); }).join('') || '<p class="p">Chaque recherche terminée au Labo peut devenir un brevet qui rapporte tous les jours.</p>');
+    const pct = r => (r * 100).toLocaleString('fr-FR', { maximumFractionDigits: 2 });
+    const loan = ([i, L]) => { const a = s.asks[i], m = s.loans[i]; return row('', L.n, m ? `Reste ${fmt(m)} à rendre, intérêts ${pct(L.r)} % par jour` : a ? (a.no ? `Demande refusée. Nouvel essai dans ${a.left} j` : `Réponse dans ${a.left} j`) : !G.has(L) ? `Il faut la recherche « ${TECHS[L.tech].n} »` : `${fmt(L.m)}, intérêts ${pct(L.r)} % par jour<br>${Math.round(G.chance(i) * 100)} % de chances, réponse en ${L.d} j`, m ? btn('back', i, 'Rendre<br>' + fmt(Math.min(L.m / 4, m)), s.money <= 0, 'alt') : a || !G.has(L) ? '' : btn('ask', i, 'Demander')); };
+    h += '<h2>Prêts publics</h2>' + Object.entries(LOANS).filter(x => x[1].pub).map(loan).join('') + '<h2>Prêts privés</h2>' + Object.entries(LOANS).filter(x => !x[1].pub).map(loan).join('');
+    return h + row('', 'Banque', `Immédiat. Dette : ${fmt(s.debt)} sur ${fmt(LOAN_MAX)}. Intérêts de 0,1 % par jour.`, `<div class="row" style="flex-wrap:nowrap">${btn('borrow', '', '+' + LOAN, s.debt + LOAN > LOAN_MAX, 'alt')}${btn('repay', '', 'Rendre', !s.debt || s.money <= 0, 'alt')}</div>`);
+  },
+  mission() {
     const s = G.s, g = GOALS[s.goal]; let h = '';
     if (g) { const [a, b] = g.g(s); h += `<section class="goal"><div class="p">Objectif ${s.goal + 1} sur ${GOALS.length}</div><h2 style="margin:2px 0 4px">${g.n}</h2><div class="p">${g.h}</div>${b > 1 ? bar(a / b) : ''}<div class="p" style="margin-top:6px">Récompense : ${fmt(g.m)}${g.s ? `, ${g.s} recherche` : ''}</div></section>`; }
     if (s.jobs.length) h += '<h2>Contrats en cours</h2>' + s.jobs.map(j => row(satArt(j.f), SATS[j.f].n, `${esc(j.who)}<br><span class="${j.left < 20 ? 'bad' : ''}">${j.left} jours restants</span>, ${s.sats[j.f] ? 'satellite prêt' : s.lines.some(l => l.id === j.f) ? 'satellite en fabrication' : 'satellite à fabriquer'}`, `<b class="num" style="font-size:20px">${fmt(j.pay)}</b>`)).join('');
     h += '<h2>Offres des clients</h2>' + (s.offers.map(o => row(satArt(o.f), SATS[o.f].n, `${esc(o.who)}<br>${fmt(o.pay)}, dont 25 % à la signature. À lancer sous ${o.days} jours.`, btn('sign', o.i, 'Signer', s.jobs.length >= 4))).join('') || '<p class="p">Une nouvelle offre arrive dans quelques jours.</p>');
-    h += `<h2>Finances</h2><div class="kv"><div><b>${dec(G.income())}</b><span>M$ gagnés par jour</span></div><div><b>${dec(G.upkeep() + s.debt * .001)}</b><span>M$ de frais par jour</span></div><div><b>${Math.round(s.rep)} / 100</b><span>réputation</span></div></div>`;
-    h += row('', 'Banque', `Dette : ${fmt(s.debt)} sur ${fmt(LOAN_MAX)}. Intérêts de 0,1 % par jour.`, `<div class="row" style="flex-wrap:nowrap">${btn('borrow', '', '+' + LOAN, s.debt + LOAN > LOAN_MAX, 'alt')}${btn('repay', '', 'Rendre', !s.debt || s.money <= 0, 'alt')}</div>`);
-    if (G.broke()) h += row('', 'Plan de sauvetage', 'Un investisseur remet 40 M$ en caisse et réduit la dette à 80 M$. Vous perdez 25 points de réputation.', btn('rescue', '', 'Accepter', 0, 'hot'));
+    if (G.broke()) h += row('', 'Plus d’argent ?', 'Un plan de sauvetage vous attend.', btn('bsub', 'fin', 'Voir', 0, 'hot'));
     h += `<h2>Partie</h2><div class="row">${btn('cine', '', G.s.cine === 'court' ? 'Cinématiques : courtes' : 'Cinématiques : longues', 0, 'alt')}${btn('intro', '', 'Revoir l’intro', 0, 'alt')}${btn('mute', '', muted ? 'Activer le son' : 'Couper le son', 0, 'alt')}${btn('save', '', 'Copier ou charger', 0, 'alt')}${btn('wipe', '', wipe ? 'Toucher encore pour effacer' : 'Recommencer', 0, wipe ? 'hot' : 'alt')}</div><p class="p" style="margin-top:12px">Cap Orbite ${meta('version')}</p>`;
     return h;
   },
@@ -121,8 +139,11 @@ const PAGES = {
   },
   orbite() {
     const s = G.s, g = {}; for (const o of s.orbit) (g[o.f] = g[o.f] || []).push(o);
-    let h = `<h2>Satellites en service</h2><div class="kv"><div><b>${s.orbit.length}</b><span>actifs</span></div><div><b>${dec(G.income())}</b><span>M$ par jour</span></div><div><b>${s.st.ok} / ${s.st.launch}</b><span>tirs réussis</span></div></div>`;
+    let h = `<h2>Satellites en service</h2><div class="kv"><div><b>${s.orbit.length}</b><span>actifs</span></div><div><b>${dec(G.satRev())}</b><span>M$ par jour</span></div><div><b>${s.st.ok} / ${s.st.launch}</b><span>tirs réussis</span></div></div>`;
     h += Object.keys(SATS).filter(f => g[f]).map(f => { const m = Math.min(...g[f].map(o => o.left)); return row(satArt(f), `${SATS[f].n} × ${g[f].length}`, `${SATS[f].rev ? '+' + fmt(G.rev(f) * g[f].length) : '+' + dec(G.sciOf(f) * g[f].length) + ' recherche'} par jour<br>${m < 40 ? '<span class="bad">' : '<span>'}prochaine fin de vie dans ${m} j</span>`); }).join('') || '<p class="p">Rien là-haut pour l’instant. Un satellite lancé sans contrat vous appartient et rapporte chaque jour.</p>';
+    h += '<h2>Constellations</h2><p class="p">Dès 3 satellites du même type, les clients s’abonnent : vous touchez un bonus chaque jour et ces satellites s’usent deux fois moins vite.</p>';
+    h += Object.keys(NAMES).map(f => { if (!G.has(SATS[f])) return row(satArt(f), `Constellation ${NAMES[f]}`, `${SATS[f].n}, à rechercher au labo`); const k = (g[f] || []).length, l = G.tier(f), nx = CONST[l];
+      return row(satArt(f), `Constellation ${NAMES[f]}${dots(l)}`, `${l ? `Abonnements : +${fmt(G.subs(f))} par jour<br>` : ''}${nx ? `${k} sur ${nx[0]} satellites ${SATS[f].n}, puis +${nx[1] * 100} %` : `${k} satellites, bonus maximum de +${CONST[2][1] * 100} %`}`, '', nx ? bar(k / nx[0]) : ''); }).join('');
     return h;
   },
   labo() {
@@ -130,7 +151,7 @@ const PAGES = {
     return `<div class="seg">${seg}</div>` + (sub === 'maj' ? PAGES.maj() : PAGES.tech());
   },
   maj() {
-    const s = G.s, price = c => `${fmt(c[0])}<br>${c[1]} pts`, no = c => s.money < c[0] || s.sci < c[1], dots = l => `<span class="dots" aria-label="niveau ${l} sur 3">${[1, 2, 3].map(i => `<i class="${i <= l ? 'on' : ''}"></i>`).join('')}</span>`;
+    const s = G.s, price = c => `${fmt(c[0])}<br>${c[1]} pts`, no = c => s.money < c[0] || s.sci < c[1];
     let h = `<div class="kv"><div><b>${t0(s.sci)}</b><span>points de recherche</span></div><div><b>${fmt(s.money)}</b><span>en caisse</span></div></div><p class="p">Une mise à jour profite aussitôt à toutes les fusées du modèle, et aux satellites déjà en orbite.</p>`;
     for (const [i, r] of Object.entries(ROCKETS)) { if (!G.has(r)) continue;
       h += `<h2>${G.ver(i)}</h2>` + row(rocketArt(i), `${dec(G.cap(i))} t en orbite basse`, r.re ? (s.tech.recup ? `${Math.round(G.back(i) * 100)} % de récupération${r.ship ? ', booster et vaisseau' : ''}` : 'Récupération à rechercher') : 'Usage unique');
@@ -168,6 +189,7 @@ const ACT = {
   upg: v => G.upgrade(v), tech: v => { if (G.research(v)) toast(`${TECHS[v].n} : acquis`); }, mk: v => G.make(...v.split(':')),
   sub(v) { sub = v; $('main').scrollTop = 0; }, upr: v => { const [i, k] = v.split(':'); if (G.updateRocket(i, k)) toast(`${G.ver(i)} : mise à jour installée`); }, ups: v => { if (G.updateSat(v)) toast(`${SATS[v].n} : mise à jour envoyée en orbite`); },
   buy: v => G.buyFuel(v, v === 'k' ? 20 : 100), valve(v) { G.s.on[v] = !G.s.on[v]; }, sign: v => { if (G.sign(+v)) toast('Contrat signé, avance reçue'); },
+  bsub(v) { bsub = v; $('main').scrollTop = 0; }, ask: v => { if (G.ask(v)) toast(`Demande envoyée : réponse dans ${LOANS[v].d} jours`); }, back: v => G.payBack(v), pat: v => { if (G.patent(v)) toast('Dossier déposé'); }, sell: v => { if (G.sellFind(+v)) toast('Invention vendue'); }, use: v => { if (G.useFind(+v)) toast('Invention louée'); },
   borrow: () => G.borrow(), repay: () => G.repay(), rescue: () => G.rescue(),
   rk(v) { G.s.load.u = +v; }, more(v) { const l = G.s.load.sats; l[v] = Math.min(G.s.sats[v], (l[v] || 0) + 1); }, less(v) { const l = G.s.load.sats; l[v] = Math.max(0, (l[v] || 0) - 1); },
   ins() { G.s.load.ins = !G.s.load.ins; }, go: launch, intro, cine() { G.s.cine = G.s.cine === 'court' ? 'long' : 'court'; }, mute() { muted = !muted; }, close() { $('dlg').hidden = true; },
