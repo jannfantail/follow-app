@@ -77,7 +77,7 @@ const LOAN = 40, LOAN_MAX = 160;
 const G = {
   s: null, rnd: Math.random, say: () => {},
   fresh() {
-    return { v: 1, day: 1, money: 45, debt: 0, sci: 0, rep: 50, fuel: { k: 25, m: 0 }, on: { k: true, m: true },
+    return { v: 1, seen: { moineau: 1 }, cine: 'long', day: 1, money: 45, debt: 0, sci: 0, rep: 50, fuel: { k: 25, m: 0 }, on: { k: true, m: true },
       lvl: { usine: 0, labo: 0, pas: 0, raffk: 0, cuvek: 0, raffm: 0, cuvem: 0 }, tech: {}, id: 10,
       lines: [{ k: 's', id: 'meteo', left: 3, tot: 6 }], rockets: [{ u: 1, id: 'moineau', fl: 0 }], fix: [], sats: {}, orbit: [],
       offers: [], jobs: [], goal: 0, wx: 'calme', pad: 0, load: { u: 1, sats: {}, ins: false },
@@ -231,6 +231,8 @@ const G = {
     if (!o || o.v !== 1 || typeof o.money !== 'number' || !Array.isArray(o.orbit) || !o.lvl || !o.st) return false;
     const f = this.fresh();
     this.s = { ...f, ...o, lvl: { ...f.lvl, ...o.lvl }, st: { ...f.st, ...o.st }, fuel: { ...f.fuel, ...o.fuel } };
+    // parties d'avant les cinématiques : ne pas présenter des fusées déjà connues
+    if (!o.seen) for (const i of ['intro', ...Object.keys(this.s.st.fly), ...this.s.rockets.map(r => r.id)]) this.s.seen[i] = 1;
     return true;
   },
 };

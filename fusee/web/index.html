@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Cap Orbite</title>
-<meta name="claude:search" content="Jeu de gestion spatiale en français pour téléphone. Le joueur construit des fusées et des satellites, produit le carburant, choisit la fonction de chaque satellite, signe des contrats, lance et récupère ses fusées, puis fait évoluer sa base jusqu'à Mars. Scène illustrée de base de lancement au crépuscule. Genre tycoon, simulation d'entreprise de fusées.">
+<meta name="claude:search" content="Jeu de gestion spatiale en français pour téléphone. Le joueur construit des fusées et des satellites, produit le carburant, choisit la fonction de chaque satellite, signe des contrats, lance et récupère ses fusées, puis fait évoluer sa base jusqu'à Mars. Lancements, atterrissages et arrivées sur la Lune et Mars en cinématiques. Scène illustrée de base de lancement au crépuscule. Genre tycoon, simulation d'entreprise de fusées.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Barlow:wght@400;500;600&display=swap">
 <style>
@@ -61,7 +61,9 @@ textarea{width:100%;height:80px;font-size:16px;margin:10px 0;border:1px solid #8
 @media(max-height:560px){#scene{min-height:140px;flex-basis:30%}}
 /* matière : grain, relief des boutons, vignettes éclairées */
 main{background:linear-gradient(#ffffffa6,#f6f9f7a6),var(--grain),#fff}
-#app.fly #toast{display:none}
+#app.fly #toast,#app.fly #hud{display:none}
+#cap{top:10.5%}#cap.count{font-size:112px;line-height:1;text-align:left;padding-left:22px}#tele{position:absolute;left:16px;bottom:calc(7.5% + 14px);color:#fff;white-space:pre;font:600 17px/1.35 "Barlow Condensed","Roboto Condensed",sans-serif-condensed,sans-serif;font-variant-numeric:tabular-nums;text-shadow:0 1px 4px #000;pointer-events:none}
+#skip{display:none;position:absolute;right:14px;bottom:calc(7.5% + 12px);min-height:44px;padding:0 18px;border:1px solid #ffffff80;border-radius:22px;background:#02080b99;color:#fff;font:600 17px "Barlow Condensed","Roboto Condensed",sans-serif-condensed,sans-serif}#app.fly #skip{display:block}
 .goal{background:var(--grain),radial-gradient(120% 160% at 15% 0,#1d6170,#0c323c 70%);box-shadow:inset 0 -1px #0006,0 3px 10px #0c2a3140}
 nav{background:var(--grain),linear-gradient(#174c59,#0b2f38);box-shadow:0 -3px 10px #0c2a3140;z-index:1}
 nav button[aria-current=page]{background:var(--grain),linear-gradient(#fff,#e6eeeb)}
@@ -78,7 +80,7 @@ nav button[aria-current=page]{background:var(--grain),linear-gradient(#fff,#e6ee
 <body>
 <div id="app">
   <div id="scene"><canvas id="cv" role="img" aria-label="Base de lancement au crépuscule"></canvas>
-    <div id="hud"></div><div id="cap" aria-live="polite"></div>
+    <div id="hud"></div><div id="cap" aria-live="polite"></div><div id="tele"></div><button id="skip">Passer</button>
     <div id="speed" role="group" aria-label="Vitesse du temps">
       <button data-a="speed" data-v="0" aria-label="Pause">II</button><button data-a="speed" data-v="1">x1</button><button data-a="speed" data-v="3">x3</button></div>
   </div>

@@ -52,5 +52,17 @@ const TEX = (() => {
     g.globalCompositeOperation = 'source-atop'; g.fillStyle = g.createPattern(grain, 'repeat'); g.fillRect(0, 0, W, H); g.globalAlpha = .7; g.fillRect(0, 0, W, H);
     return { c, T, H };
   }
-  return { grain, clouds, puffs, planet, land, fbm, hash };
+  const once = (k, f) => cache[k] || (cache[k] = f());
+  const sea = (W, h, D) => once(['sea', W, h, D].join(), () => { const c = mk(W * D, h * D), g = c.getContext('2d'); g.scale(D, D); const q = g.createLinearGradient(0, 0, 0, h); q.addColorStop(0, '#d98f73'); q.addColorStop(.12, '#4b7a80'); q.addColorStop(1, '#0a2f3b'); g.fillStyle = q; g.fillRect(0, 0, W, h);
+    for (let i = 0; i < W * 5; i++) { const k = hash(i, 21) ** 1.6, y = k * h, x = hash(i, 22) * W * 1.1 - 10, sun = Math.max(0, 1 - Math.abs(x - W * .24) / (W * (.07 + k * .2))); g.strokeStyle = hash(i, 23) < sun ? `rgba(255,226,170,${.3 + .5 * hash(i, 24)})` : hash(i, 25) < .5 ? 'rgba(6,34,46,.4)' : 'rgba(150,196,196,.22)'; g.lineWidth = .6 + k * 1.8; const l = 4 + k * 34; g.beginPath(); g.moveTo(x, y); g.quadraticCurveTo(x + l / 2, y - 1 - k * 4, x + l, y); g.stroke(); }
+    g.fillStyle = g.createPattern(grain, 'repeat'); g.fillRect(0, 0, W, h); return c; });
+  // Sol lunaire ou martien : la ligne de contact est à 32 % de la hauteur
+  const surface = (kind, W, H, D) => once(['sol', kind, W, H, D].join(), () => { const h = H * .5, c = mk(W * D, h * D), g = c.getContext('2d'), m = kind === 'mars'; g.scale(D, D);
+    const P = m ? [['#a5634c', '#d99470'], ['#8a4532', '#c4714e'], ['#c26a45', '#4f2015']] : [['#4a4a4a', '#8c8a86'], ['#5c5b59', '#aaa7a0'], ['#b9b5ab', '#3b3a39']];
+    P.forEach(([a, b], i) => { const y0 = h * [.2, .25, .3][i], am = h * [.24, .15, .035][i], top = x => y0 - am * (fbm(x / W * [4, 6, 9][i] + i * 40 + (m ? 7 : 0), i * 5) * 1.7 - .35), q = g.createLinearGradient(0, y0 - am, 0, i < 2 ? y0 + am : h); q.addColorStop(0, i < 2 ? b : a); q.addColorStop(1, i < 2 ? a : b); g.fillStyle = q; g.beginPath(); g.moveTo(0, h); for (let x = 0; x <= W + 3; x += 3) g.lineTo(x, top(x)); g.lineTo(W + 3, h); g.fill();
+      if (i < 2) for (let x = 0; x < W; x += 2) { const d = top(x + 2) - top(x - 2); g.strokeStyle = d > 0 ? 'rgba(20,10,12,.24)' : 'rgba(255,240,220,.2)'; g.beginPath(); g.moveTo(x, top(x)); g.lineTo(x + d * 2, top(x) + am * (.2 + hash(x, i) * .6)); g.stroke(); } });
+    for (let i = 0; i < 26; i++) { const k = hash(i, 31), y = h * (.36 + k * .62), x = hash(i, 32) * W, r = 4 + k * k * W * .12 * hash(i, 33); g.fillStyle = 'rgba(20,12,12,.38)'; g.beginPath(); g.ellipse(x, y, r, r * .28, 0, 0, 7); g.fill(); g.strokeStyle = 'rgba(255,232,206,.42)'; g.lineWidth = 1 + k; g.beginPath(); g.ellipse(x, y, r, r * .28, 0, .2, 2.9); g.stroke(); }
+    for (let i = 0; i < W * 3; i++) { const k = hash(i, 41), y = h * (.33 + k * .67), x = hash(i, 42) * W, s = .5 + k * 3.4 * hash(i, 43); g.fillStyle = 'rgba(16,8,8,.4)'; g.beginPath(); g.ellipse(x + s * .8, y + s * .3, s * 1.5, s * .5, 0, 0, 7); g.fill(); g.fillStyle = m ? '#cf835f' : '#c9c5bb'; g.globalAlpha = .7; g.beginPath(); g.ellipse(x, y - s * .2, s, s * .7, 0, 0, 7); g.fill(); g.globalAlpha = 1; }
+    g.globalCompositeOperation = 'source-atop'; g.fillStyle = g.createPattern(grain, 'repeat'); g.fillRect(0, 0, W, h); g.fillRect(0, 0, W, h); return c; });
+  return { sea, surface, grain, clouds, puffs, planet, land, fbm, hash };
 })();
