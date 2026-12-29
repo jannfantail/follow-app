@@ -15,6 +15,7 @@ const TEX = (() => {
     const r = Math.hypot(u - .5, v - .5) * 2, n = fbm(u * 5 + s * 9, v * 5 + s * 4), a = ss(1, .45, r + (n - .5) * .9) * ss(1, .72, r), l = .55 + (.5 - u) * .45 + (.45 - v) * .55 + (n - .5) * 1.1;
     return [...lerp([146, 104, 98], [255, 241, 228], Math.max(0, Math.min(1, l))), a * .95]; });
   const clouds = [1, 2, 3].map(cloud), puffs = [1, 2, 3, 4].map(puff), cache = {};
+  const EXO = { ocean: [[8, 74, 120], [70, 150, 130], [214, 200, 140], [250, 252, 250], .62], roche: [[96, 52, 60], [150, 84, 62], [228, 160, 108], [250, 216, 180], .5], terre: [[16, 84, 104], [70, 120, 76], [196, 176, 112], [248, 250, 246], .5], glace: [[120, 168, 196], [190, 216, 230], [246, 250, 252], [255, 255, 255], .46], foret: [[18, 88, 96], [34, 96, 58], [120, 164, 72], [244, 250, 236], .4] };
   function planet(k) { // calotte vue d'en haut : le soleil est à gauche
     if (cache[k]) return cache[k];
     const craters = Array.from({ length: 46 }, (_, i) => [hash(i, 3), hash(i, 7), .008 + hash(i, 11) ** 3 * .06]);
@@ -24,6 +25,7 @@ const TEX = (() => {
       if (k === 'mars') { const n = fbm(px * 2.2 + 3, py * 3.4), m = fbm(px * 9, py * 13 + 4); c = lerp([122, 48, 30], [232, 142, 92], ss(.28, .72, n) * .75 + m * .3); if (Math.abs(fbm(px * 2 + 8, py * 2) - .5) < .018) c = lerp(c, [70, 26, 20], .6); }
       else if (k === 'jup') { const w = fbm(px * 2.4, py * 7) * .5, b = fbm(3, py * 9 + w * 1.4, 4), n = fbm(px * 6 + 2, py * 26); c = lerp(lerp([150, 88, 58], [240, 214, 176], ss(.34, .62, b)), [252, 240, 218], n * .35); }
       else if (k === 'sat') { const b = fbm(5, py * 7 + fbm(px * 2, py * 3) * .4, 4), n = fbm(px * 4, py * 22); c = lerp(lerp([176, 136, 84], [246, 224, 170], ss(.3, .66, b)), [255, 244, 212], n * .3); }
+      else if (EXO[k]) { const [a, b, d, e, sea] = EXO[k], n = fbm(px * 2.1 + a[0], py * 2.6 + a[1]), m = fbm(px * 8 + 3, py * 9), q = fbm(px * 3 + 9, py * 5 + fbm(px * 2, py * 2) * 2.4); c = n > sea ? lerp(b, d, ss(.35, .65, m)) : lerp(a, lerp(a, d, .4), ss(sea - .2, sea, n)); c = lerp(c, e, ss(.52, .72, q) * .85); }
       else if (k === 'lune') { const n = fbm(px * 2 + 1, py * 2.6), m = fbm(px * 14, py * 16); c = lerp([112, 110, 106], [214, 210, 200], ss(.34, .62, n) * .7 + m * .4); }
       else { const n = fbm(px * 1.7 + 6.3, py * 2.1 + 2), m = fbm(px * 8, py * 8); c = n > .53 ? lerp(lerp([62, 104, 66], [186, 156, 100], ss(.4, .62, m)), [236, 232, 220], ss(.66, .72, n) * .5) : lerp([10, 58, 92], [36, 136, 158], ss(.38, .53, n)); const q = fbm(px * 3.2 + 20, py * 5 + fbm(px * 2, py * 2) * 2.2); c = lerp(c, [250, 250, 246], ss(.5, .7, q) * .92); }
       if (k === 'lune' || k === 'mars') for (const [a, b, s] of craters) { const d = Math.hypot(px - (a - .5) * 4, (py - b * 2.4) * 1.3) / (s * 3); if (d < 1) { const e = (px - (a - .5) * 4) / (s * 3); c = d > .74 ? lerp(c, e > 0 ? [250, 236, 214] : [40, 30, 28], .3) : lerp(c, e < 0 ? [30, 24, 24] : [240, 220, 200], .22 * Math.abs(e) + .06); } }

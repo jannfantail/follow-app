@@ -1,15 +1,24 @@
 package ch.caporbite.jeu;
 
 import android.app.Activity;
+import android.content.ContentResolver;
+import android.content.ContentValues;
+import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.SystemClock;
+import android.provider.MediaStore;
+import android.speech.tts.TextToSpeech;
+import android.util.Base64;
 import android.view.ViewGroup;
 import android.webkit.JavascriptInterface;
 import android.webkit.RenderProcessGoneDetail;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
+
+import java.io.OutputStream;
+import java.util.Locale;
 
 /** Affiche le jeu en plein écran et le tient à jour (voir Updater). */
 public class MainActivity extends Activity {
@@ -22,6 +31,8 @@ public class MainActivity extends Activity {
     private boolean ready, checking, away;
     private long lastCheck = -EVERY;
     private static long lastGone = -60000;
+    private TextToSpeech voice;
+    private volatile boolean canSpeak;
 
     @Override
     protected void onCreate(Bundle state) {
@@ -38,13 +49,48 @@ public class MainActivity extends Activity {
         web.setWebViewClient(new Page());
         setContentView(web);
         load();
+        voice = new TextToSpeech(getApplicationContext(), ok -> {
+            if (ok != TextToSpeech.SUCCESS || voice == null) return;
+            canSpeak = voice.setLanguage(Locale.FRENCH) >= TextToSpeech.LANG_AVAILABLE;
+            voice.setSpeechRate(1.15f);
+        });
     }
 
-    /** Appelé par le jeu (ui.js) pour les rappels. */
+    /** Appelé par le jeu (ui.js) pour les rappels, la voix et les photos. */
     private final class Bridge {
         @JavascriptInterface
         public void plan(String json) {
             Rappels.plan(getApplicationContext(), json);
+        }
+
+        /** Voix du compte à rebours, avec la voix française du téléphone. */
+        @JavascriptInterface
+        public void say(String text) {
+            TextToSpeech v = voice;
+            if (v != null && canSpeak) v.speak(text, TextToSpeech.QUEUE_FLUSH, null, "jeu");
+        }
+
+        /** Range une photo (JPEG en base64) dans la galerie ; sans autorisation à demander depuis Android 10. */
+        @JavascriptInterface
+        public boolean photo(String jpeg) {
+            if (Build.VERSION.SDK_INT < 29) return false;
+            ContentResolver r = getContentResolver();
+            Uri u = null;
+            try {
+                ContentValues c = new ContentValues();
+                c.put(MediaStore.MediaColumns.DISPLAY_NAME, "cap-orbite-" + System.currentTimeMillis() + ".jpg");
+                c.put(MediaStore.MediaColumns.MIME_TYPE, "image/jpeg");
+                c.put(MediaStore.MediaColumns.RELATIVE_PATH, "Pictures/Cap Orbite");
+                u = r.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, c);
+                if (u == null) return false;
+                try (OutputStream o = r.openOutputStream(u)) {
+                    o.write(Base64.decode(jpeg, Base64.DEFAULT));
+                }
+                return true;
+            } catch (Exception e) {
+                if (u != null) r.delete(u, null, null);
+                return false;
+            }
         }
 
         @JavascriptInterface
@@ -125,6 +171,9 @@ public class MainActivity extends Activity {
     @Override
     protected void onDestroy() {
         if (web != null) web.destroy();
+        TextToSpeech v = voice;
+        voice = null;
+        if (v != null) v.shutdown();
         super.onDestroy();
     }
 }
