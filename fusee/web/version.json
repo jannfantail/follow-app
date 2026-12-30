@@ -1,11 +1,11 @@
 {
- "v": 7,
- "nom": "1.9",
+ "v": 8,
+ "nom": "2.0",
  "shell": 1,
  "files": {
-  "index.html": "349f22a8d63a583a36bdfe49254cec51f281db297f1919e3d1ca076819af50cd",
-  "tex.js": "7ca39c4d2fff8f658f7429c9e0a6a36e7bb3810b84dec4075a678719437da1f1",
+  "index.html": "9a89cde914ffffb3232cf40485f7b4299a7dcf4c164528faa8cfa0b74fa6a267",
+  "tex.js": "c449db45e312e4ab85af48d3cdab9e36a5a797ea3278ef6a359db2cf4c864935",
   "game.js": "36ef7e55d04f144f022c025c4e43081ed72243ce6de2aaee1977281f629a7e31",
-  "ui.js": "e695e832e0194fc018570ad56b9b8cf4fed6f270f0087f4b5adedfad1941723a"
+  "ui.js": "4e26af80b4f9117fc32665c4758b08af97957a3b9110179cc1d7e3e351d6956b"
  }
 }
