@@ -314,7 +314,8 @@ function journal() {
   unread = 0; $('toast').lastElementChild.textContent = 'Journal'; let d = 0;
   dialog(`<h2>Journal</h2>${news.length ? `<ul class="log">${news.map(x => `<li><small>${x.d === d ? '' : `Jour ${d = x.d}`}</small><span>${esc(x.m)}</span></li>`).join('')}</ul>` : '<p class="p" style="margin:10px 0 18px">Rien pour l’instant. Les nouvelles de la base s’écriront ici.</p>'}<div class="stick">${btn('close', '', 'Fermer')}</div>`); $('dlg').firstElementChild.scrollTop = 0;
 }
-function dialog(h) { $('dlg').firstElementChild.innerHTML = h; $('dlg').hidden = false; const b = $('dlg').querySelector('button'); if (b) b.focus({ preventScroll: true }); }
+function dialog(h) { // une fenêtre qu'on peut fermer a toujours sa croix en haut, même quand son contenu dépasse l'écran
+  $('dlg').firstElementChild.innerHTML = (h.includes('data-a="close"') ? '<button class="x" data-a="close" aria-label="Fermer"></button>' : '') + h; $('dlg').firstElementChild.scrollTop = 0; $('dlg').hidden = false; const b = $('dlg').querySelector('button:not(.x)'); if (b) b.focus({ preventScroll: true }); }
 // --- visite guidée : [texte, ce qu'il faut montrer, étape finie ?] ---
 const STEPS = [
   ['Bienvenue ! Un satellite météo est en fabrication. Ouvrez Usine pour le voir.', 'nav [data-v=usine]', () => tab === 'usine'],
@@ -361,7 +362,7 @@ const ACT = {
   bid() { const b = G.s.bid, r = b && RIVALS[b.riv].n, q = G.bidDown(); if (q === 'won') toast('Enchère remportée : contrat signé, avance reçue'); else if (q) toast(`${r} baisse encore : ${fmt(G.s.bid.p)}`); }, bidout: () => G.bidOut(),
   buyriv(v) { const n = RIVALS[v].n; dialog(`<h2>Racheter ${n} ?</h2><p>${fmt(G.price(+v))}, et la filiale rapportera ${fmt(Math.round(G.price(+v) * .8) / 100)} par jour. Il vous restera ${fmt(G.s.money - G.price(+v))}.</p><div class="row">${btn('buyriv2', v, 'Racheter')}${btn('close', '', 'Annuler', 0, 'alt')}</div>`); }, buyriv2(v) { $('dlg').hidden = true; if (G.buyRival(+v)) { toast(`${RIVALS[v].n} rejoint votre groupe`); chime(); } },
   engage(v) { if (G.engage(+v)) toast('Bienvenue au bureau des ingénieurs'); }, party() { if (G.party()) toast('Belle soirée : +25 de moral'); },
-  card(v) { const a = G.s.crew.find(a => a.i === +v); if (!a) return; const T = TALENTS[talent(a)]; dialog(`<div class="r" style="border:0">${face(a)}<div><h2 style="margin:0">${esc(a.n)}</h2><div class="p">${GRADES[a.lv]}, ${ROLES[a.r].n.toLowerCase()}, ${a.fl} mission${a.fl > 1 ? 's' : ''}</div></div><div></div></div><p><b>Talent : ${T.n}.</b> ${T.d[0].toUpperCase() + T.d.slice(1)}.</p><p style="margin-top:8px"><b>Moral : ${Math.round(mor(a))} sur 100.</b> ${mor(a) < TIRED ? 'Trop fatigué pour voler.' : mor(a) < 50 ? 'Un peu de repos ferait du bien.' : 'En pleine forme.'}</p><h3 style="margin-top:14px">Carrière</h3>${a.log && a.log.length ? `<ul class="log">${a.log.map(x => `<li>${esc(x)}</li>`).join('')}</ul>` : '<p class="p" style="margin:6px 0 16px">Ses missions s’inscriront ici.</p>'}${btn('close', '', 'Fermer', 0, 'big')}`); },
+  card(v) { const a = G.s.crew.find(a => a.i === +v); if (!a) return; const T = TALENTS[talent(a)]; dialog(`<div class="r" style="border:0">${face(a)}<div><h2 style="margin:0">${esc(a.n)}</h2><div class="p">${GRADES[a.lv]}, ${ROLES[a.r].n.toLowerCase()}, ${a.fl} mission${a.fl > 1 ? 's' : ''}</div></div><div></div></div><p><b>Talent : ${T.n}.</b> ${T.d[0].toUpperCase() + T.d.slice(1)}.</p><p style="margin-top:8px"><b>Moral : ${Math.round(mor(a))} sur 100.</b> ${mor(a) < TIRED ? 'Trop fatigué pour voler.' : mor(a) < 50 ? 'Un peu de repos ferait du bien.' : 'En pleine forme.'}</p><h3 style="margin-top:14px">Carrière</h3>${a.log && a.log.length ? `<ul class="log">${a.log.map(x => { const [d, ...m] = x.split(' : '); return `<li><small>${esc(d)}</small><span>${esc(m.join(' : '))}</span></li>`; }).join('')}</ul>` : '<p class="p" style="margin:6px 0 16px">Ses missions s’inscriront ici.</p>'}${btn('close', '', 'Fermer', 0, 'big')}`); },
   rover(v) { let shot; $('dlg').hidden = true; if (v !== 'essai' && (!G.rovReady() || !G.rovOpen(v))) return; const M = () => shot.m; play({ make: () => [shot = roverShot(v)], done() {
     const q = M(); if (v === 'essai') { render(); dialog(`<h2>${Math.round(q.m)} m parcourus</h2><p>${q.s} roches et ${q.ice} blocs de glace. Prenez de l’élan avant les montées, et relâchez en descente pour économiser la batterie.</p><div class="row">${btn('rover', 'essai', 'Recommencer')}${btn('close', '', 'Fermer', 0, 'alt')}</div>`); return; }
     if (q.m < 5 && !q.s) { render(); toast('Sortie annulée, la batterie reste pleine'); return; } const had = G.s.rov.cave[v], out = G.rover({ land: v, s: q.s, ice: q.ice, cave: q.cave, m: q.m }); G.goals(); store(); const end = () => { render(); dialog(`<h2>${q.cave && !had ? 'Une grotte sur Mars' : 'Le rover est rentré'}</h2><ul>${(out || []).map(x => `<li>${esc(x)}</li>`).join('')}</ul>${btn('close', '', 'Continuer', 0, 'big')}`); };
@@ -418,10 +419,17 @@ const ACT = {
 for (const e of ['pointerdown', 'pointermove']) addEventListener(e, x => { const q = cv.getBoundingClientRect(); ptr.x = x.clientX - q.left; ptr.y = x.clientY - q.top; }, true);
 addEventListener('pointerdown', () => { down = true; try { if (G.s && (G.s.pref.mus || G.s.pref.fx)) ctx(); } catch (e) { /* le son est facultatif */ } }, true);
 for (const e of ['pointerup', 'pointercancel']) addEventListener(e, () => { down = false; }, true);
+const shut = () => { const b = $('dlg').querySelector('[data-a=close]'); if (b) b.click(); };
+function goBack() { // touche Retour du téléphone : renvoie false quand il n'y a plus rien à fermer
+  if (flight) { if (pho) SHOOT.close(); else if (!flight.shots[flight.i].play) endCine(); return true; }
+  if (!$('dlg').hidden) { shut(); return true; } if (tab === 'base') return false; ACT.tab('base'); render(); return true;
+}
+addEventListener('keydown', e => { if (e.key === 'Escape') goBack(); });
 $('app').addEventListener('click', e => {
   if (flight && (pho || e.target.closest('#snap'))) { const b = e.target.closest('[data-p]'); if (b) SHOOT[b.dataset.p](b.dataset.v); else if (!pho) SHOOT.open(); return; }
   if (flight) { if (e.target.closest('#skip')) endCine(); else if (flight.st > .5 && !flight.shots[flight.i].play) nextShot(); return; }
   if (e.target === cv && tab === 'base') { const t = base.hit(ptr.x, ptr.y); if (t) { tick(); ACT.tab(t); render(); } return; }
+  if (e.target === $('dlg')) { shut(); return; } // toucher à côté de la fenêtre la ferme
   const b = e.target.closest('[data-a]'); if (!b || b.disabled) return;
   tick(); ACT[b.dataset.a](b.dataset.v); G.goals(); if (!flight) { render(); store(); }
 });
@@ -1334,5 +1342,5 @@ function start(d) {
 const hot = window.claude && window.claude.hot;
 if (hot && hot.snapshot) hot.snapshot(() => ({ s: G.s, tab, speed }));
 if (hot && hot.ready) hot.ready(start); else start(hot ? hot.data : {});
-window.capOrbite = { receive, save: store, base, sleep, wake, updateReady() { toast('Mise à jour téléchargée. Elle s’installera à votre prochain retour dans le jeu.'); }, G, get flight() { return flight; } };
+window.capOrbite = { goBack, receive, save: store, base, sleep, wake, updateReady() { toast('Mise à jour téléchargée. Elle s’installera à votre prochain retour dans le jeu.'); }, G, get flight() { return flight; } };
 }

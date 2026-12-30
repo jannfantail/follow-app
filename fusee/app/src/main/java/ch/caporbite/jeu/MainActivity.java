@@ -186,6 +186,15 @@ public class MainActivity extends Activity {
         }).start();
     }
 
+    /** Retour : ferme la fenêtre ouverte, passe la cinématique ou revient à la base ; sinon le jeu passe en arrière-plan. */
+    @Override
+    public void onBackPressed() {
+        if (web == null) { moveTaskToBack(true); return; }
+        web.evaluateJavascript("!!(window.capOrbite && capOrbite.goBack && capOrbite.goBack())", done -> {
+            if (!"true".equals(done)) moveTaskToBack(true);
+        });
+    }
+
     @Override
     protected void onPause() {
         away = true;

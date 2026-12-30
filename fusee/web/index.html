@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <title>Cap Orbite</title>
 <meta name="claude:search" content="Jeu de gestion spatiale en français pour téléphone. Le joueur construit des fusées et des satellites, produit le carburant, choisit la fonction de chaque satellite, signe des contrats, lance, récupère et met à jour ses fusées, puis fait évoluer sa base jusqu'à Mars. Lancements, atterrissages et arrivées sur la Lune et Mars en cinématiques. Scène illustrée de base de lancement au crépuscule. Genre tycoon, simulation d'entreprise de fusées.">
-<meta name="version" content="3.0">
-<meta name="nouveautes" content="Jour, coucher de soleil et nuit : les tirs éclairent toute la base|Base vivante : techniciens, camions, navette des astronautes, visiteurs, bâtiments qui grandissent et deuxième pas de tir (onglet Tir)|Retour complet : la grue décharge l’étage, qui repart à l’usine|Orbite > Station et Mondes : vaisseaux qui arrivent et repartent|Vaisseau-citerne : +40 % de charge vers la Lune et Mars, après la recherche « Ravitaillement en orbite »|Incidents au compte à rebours : réparer, reporter ou tenter ; en automatique, le tir est toujours reporté|Mode tablette couchée, et Base > Options > Envoyer ma partie">
+<meta name="version" content="3.1">
+<meta name="nouveautes" content="Fenêtres : une croix en haut, un toucher à côté ou la touche Retour les ferment|La fiche des astronautes tient de nouveau à l’écran">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Barlow:wght@400;500;600&display=swap">
 <style id="hint"></style>
@@ -111,6 +111,7 @@ nav button[aria-current=page]{background:var(--grain),linear-gradient(#fff,#e6ee
 }
 @media(orientation:landscape) and (min-width:600px) and (max-height:520px){nav button{min-height:48px;font-size:13px;padding:3px 0}nav svg{width:20px;height:20px}#bar,#app.home #bar{min-height:48px}#toast{height:40px}main{padding:10px 14px 18px}.goal{margin:-10px -14px 14px}#hud .num{font-size:22px}}
 @media(orientation:portrait) and (min-width:721px){#app{max-width:none}main{padding-left:max(16px,calc(50% - 360px));padding-right:max(16px,calc(50% - 360px))}.goal{margin-left:0;margin-right:0;border-radius:12px;margin-top:0}#dlg{justify-content:center}#dlg>div{max-width:720px}}
+#dlg .x{position:sticky;top:-10px;float:right;width:48px;height:48px;margin:-10px -6px 4px 10px;border:0;border-radius:24px;background:var(--soft);z-index:2;box-shadow:0 1px 4px #0c2a3140}#dlg .x::before,#dlg .x::after{content:"";position:absolute;left:14px;top:23px;width:20px;height:2.5px;border-radius:2px;background:var(--ink);transform:rotate(45deg)}#dlg .x::after{transform:rotate(-45deg)}
 </style>
 </head>
 <body>
