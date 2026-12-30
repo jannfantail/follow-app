@@ -168,6 +168,15 @@ const c = JSON.parse(JSON.stringify(G.s)); assert(G.load(c)); assert(!G.load({ v
   for (let i = 0; i < 3; i++) { s.pad = 0; go('condor', { plein: 1 }); } assert.strictEqual(s.depot, 3); s.pad = 0; go('condor', { mars: 1 }); assert.strictEqual(s.depot, 3); // charge légère : le plein est gardé
   const q = ['lune', 'mars', 'mineur'].map(f => [f, Math.floor(G.reach('condor', SATS[f].o) / SATS[f].t)]).find(([f, n]) => n * SATS[f].t > G.reach('condor', SATS[f].o) / 1.4 + .01); assert(q); s.pad = 0; go('condor', { [q[0]]: q[1] }); assert.strictEqual(s.depot, 2); assert(G.reach('condor', 'leo') === G.cap('condor'));
   G.dice = () => 0; assert(G.fault(.1)); s.st.launch = 2; assert(!G.fault(.1)); s.st.launch = 9; s.jobs = []; s.sats = { meteo: 1 }; s.load.sats = {}; s.rockets = [{ u: 9001, id: 'faucon', fl: 0 }]; s.bot.on = { own: true }; s.pad = 0; s.wx = 'calme'; const n = s.st.launch, msg = G.autoFly(); assert(/reporté/.test(msg), String(msg)); assert( s.st.launch === n && s.rockets.length === 1 && s.sats.meteo === 1 && s.pad === 2); G.dice = () => 1; }
+{ // recherches, mondes et grands projets
+  const { BRANCHES, PROJ } = require('../web/game.js'); G.rnd = rng(3); const s = G.s = G.fresh(); s.money = 1e7; s.sci = 1e6; assert.strictEqual(Object.keys(TECHS).filter(t => TECHS[t].g).length, 20);
+  for (const b in BRANCHES) { assert(!G.endless(b)); assert(!G.study(b)); } let n = 0; for (let k = 0; k < 60; k++) for (const t in TECHS) if (!s.tech[t] && G.open(t) && G.research(t)) n++; assert.strictEqual(n, Object.keys(TECHS).length, 'tout est atteignable');
+  for (const b in BRANCHES) { const a = G.infCost(b); assert(G.study(b)); assert(G.infCost(b) > a); } assert(G.more('ia') === 1.02);
+  s.lvl.cuvem = 3; for (const f of ['centrale', 'cite', 'venus', 'titanm']) { const id = G.carrier(f); assert(id, f); G.s.fuel = { k: 5000, m: 9000 }; s.pad = 0; s.padb = 0; s.wx = 'calme'; s.rockets = [{ u: 5, id, fl: 0 }]; s.sats[f] = 1; s.load = { u: 5, sats: { [f]: 1 }, ins: false }; s.pref.trip = 'tour'; const p = G.plan(); assert(p.ok, f + p.e); G.rnd = () => .01; const o = G.roll(); assert(o.win); G.land(o); assert.strictEqual(s.st.sat[f], 1); assert(G.rev(f) > 0); }
+  assert(!G.projOpen('ville')); s.st.sat.mars = 1; for (const k in PROJ) { const r0 = G.income(), c0 = G.sciDay(); assert(G.projOpen(k), k); assert(G.begin(k)); assert(!G.begin(k), 'une étape à la fois'); s.gp[k].left = 1; G.works(); assert.strictEqual(G.step(k), 1); assert(G.income() > r0 || G.sciDay() > c0); }
+  const cap = G.cap('titan'); for (const k of ['oeil', 'ville', 'asc']) { while (G.projCost(k)) { assert(G.begin(k)); s.gp[k].left = 1; G.works(); } assert(G.built(k)); } assert(G.cap('titan') > cap * 1.2); for (let i = 0; i < 30; i++) { s.money = 1e9; s.sci = 1e8; assert(G.begin('ess')); s.gp.ess.left = 1; G.works(); } assert(Number.isFinite(G.projCost('ess')[0]) && G.income() > 1500);
+  s.money = 0; assert(!G.begin('ess')); const o = JSON.stringify(s); assert(G.load(JSON.parse(o))); assert.strictEqual(G.step('ess'), 31);
+}
 { // bourse, événements et suites
   const { FIRMS } = require('../web/game.js');
   let s = G.s = G.fresh(); G.rnd = rng(5); assert(!G.list(), 'trop tôt'); s.st.ok = 12; s.st.launch = 12; s.st.contracts = 6; s.money = 5000;
@@ -185,6 +194,6 @@ const c = JSON.parse(JSON.stringify(G.s)); assert(G.load(c)); assert(!G.load({ v
   // la réponse par défaut ne coûte rien ; hors ligne, on ne perd pas d'argent
   for (const k in EVENTS) { const o = EVENTS[k].o[EVENTS[k].o.length - 1]; assert(!o.c && !o.C, k); }
   s.ev = null; s.bourse.fl = .4; s.bourse.div = 2; m = s.money; G.away(9999); assert(s.money >= m); assert(!Object.keys(s.bourse.hold).some(k => k === 'titane'));
-  const old = JSON.parse(JSON.stringify(s)); delete old.bourse; delete old.then; delete old.evr; G.load(JSON.stringify(old)); G.s.ev = null; for (let i = 0; i < 50; i++) G.tick(); assert(G.s.bourse.hold && Number.isFinite(G.s.money));
+  const old = JSON.parse(JSON.stringify(s)); delete old.bourse; delete old.then; delete old.evr; assert(G.load(JSON.parse(JSON.stringify(old)))); G.s.ev = null; for (let i = 0; i < 50; i++) G.tick(); assert(G.s.bourse.hold && Number.isFinite(G.s.money));
 }
 console.log(`Sauvetages : ${saved}`); console.log(`OK : ${won}/20 parties arrivent sur Mars`);
