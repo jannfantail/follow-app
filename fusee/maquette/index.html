@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Cap Orbite, base vivante</title>
+<style>
+:root{--ink:#0c2a31;--deep:#0d333e;--hot:#d5361c;--line:#cbd8d6;--ok:#137a55}
+*{box-sizing:border-box;margin:0}html,body{height:100%;background:#061a20}
+body{font:15px/1.35 Barlow,Roboto,sans-serif;color:var(--ink);-webkit-tap-highlight-color:transparent}
+h2,button,.n{font-family:"Barlow Condensed","Roboto Condensed",sans-serif-condensed,sans-serif}
+button{font-size:16px;font-weight:600;border:0;color:inherit;cursor:pointer}button:focus-visible{outline:3px solid #ff9a7d;outline-offset:2px}
+#app{height:100dvh;max-width:520px;margin:auto;display:flex;flex-direction:column;background:#fff;overflow:hidden;position:relative}
+#scene{position:relative;flex:1 1 60%;min-height:300px;background:#123a48;touch-action:manipulation}
+canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+#hud{position:absolute;inset:0 0 auto;display:flex;justify-content:space-between;padding:10px 12px 26px;background:linear-gradient(#04161cb0,#04161c00);color:#fff;pointer-events:none;text-shadow:0 1px 3px #062027}
+#hud .n{font-size:27px;font-weight:700;line-height:1;font-variant-numeric:tabular-nums}#hud small{font-size:13px;display:block;margin-top:3px}#hud div+div{text-align:right}
+#cap{position:absolute;left:12px;right:12px;top:62px;text-align:center;color:#fff;font:700 21px "Barlow Condensed","Roboto Condensed",sans-serif;text-shadow:0 2px 6px #04161c;pointer-events:none}
+#bar{flex:none;display:flex;justify-content:space-between;gap:8px;padding:6px 10px;background:var(--ink)}
+.pill{display:flex;border-radius:22px;overflow:hidden;background:#1c434d;color:#fff}.pill button{white-space:nowrap;background:none;min-width:46px;min-height:44px;padding:0 12px}.pill button[aria-pressed=true]{background:#fff;color:var(--ink)}
+#tabs{flex:none;display:grid;grid-template-columns:1fr 1.25fr .7fr 1.35fr;background:var(--deep)}
+#tabs button{position:relative;min-height:50px;background:none;color:#d4e6e6;font-size:15px;padding:0 2px 5px}#tabs button[aria-pressed=true]{background:#fff;color:var(--ink)}
+#tabs i{position:absolute;left:8px;right:8px;bottom:6px;height:4px;border-radius:2px;background:#ffffff30;overflow:hidden}#tabs [aria-pressed=true] i{background:#dbe5e3}#tabs i b{display:block;height:100%;width:0;background:#ff7a5c}
+#panel{flex:none;padding:12px 14px calc(14px + env(safe-area-inset-bottom,0px));background:#f6f9f7}
+.head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:10px}.head h2{font-size:21px;line-height:1.1}.head p{color:#4a6268;font-size:14px}
+.go{flex:none;min-height:44px;padding:0 16px;border-radius:9px;background:#fff;box-shadow:0 0 0 1px var(--line),0 2px 0 #b9c7c5}
+.cards{display:grid;grid-template-columns:1fr 1fr;gap:10px}.card{background:#fff;border-radius:11px;padding:10px;box-shadow:0 0 0 1px var(--line);display:flex;flex-direction:column}
+.card h3{font:600 17px/1.15 "Barlow Condensed","Roboto Condensed",sans-serif}.card p{font-size:14px;color:#4a6268;margin:3px 0 9px;flex:1}.card p b{color:var(--ok)}
+.buy{min-height:44px;border-radius:8px;background:linear-gradient(#1d6474,#0f4350);color:#fff;box-shadow:0 2px 0 #082a33}.buy:disabled{background:#e3e9e8;color:#5d7075;box-shadow:none;cursor:default}
+@media(max-height:700px){.head p{display:none}.head{margin-bottom:8px}#panel{padding-top:8px}.card{padding:8px 10px}.card p{margin-bottom:6px}#cap{top:54px;font-size:18px}}
+@media(max-width:380px){#tabs button{font-size:14px}.pill button{padding:0 9px;min-width:44px}}
+</style></head><body><div id="app">
+<div id="scene"><canvas id="cv" role="img" aria-label="La base : usine, pas de tir et tour de capture en mer"></canvas><div id="hud"></div><div id="cap"></div>
+</div>
+<div id="bar"><div class="pill" id="cam"><button data-c="0" aria-pressed="true">Toute la base</button><button data-c="1" aria-pressed="false">Cinéma</button></div>
+<div class="pill" id="speed"><button data-s="0" aria-label="Pause" aria-pressed="false">II</button><button data-s="1" aria-pressed="true">x1</button><button data-s="3" aria-pressed="false">x3</button></div></div>
+<div id="tabs"></div><div id="panel"></div></div>
+<script src="tex.js"></script><script src="decor.js"></script><script src="maquette.js"></script></body></html>
