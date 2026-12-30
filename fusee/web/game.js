@@ -185,7 +185,7 @@ const GOALS = [
   { n: 'Faites voler la Léviathan', neu: 1, h: 'Elle avale 2 200 t de méthane : agrandissez les cuves au maximum.', m: 800, s: 200, g: s => [s.st.fly.titan || 0, 1] },
   { n: 'Atteignez Jupiter', neu: 1, h: 'Recherchez la navigation lointaine et lancez une sonde.', m: 1500, s: 300, g: s => [s.st.sat.sonde || 0, 1] },
   { n: 'Atteignez Saturne', neu: 1, h: 'Le voyage le plus lointain de votre entreprise.', m: 3000, s: 300, g: s => [s.st.sat.anneau || 0, 1] },
-  { n: 'Exposez 18 médailles au musée', neu: 1, h: 'Elles sont dans Base > Musée.', m: 2000, s: 0, g: s => [Object.keys(s.ach).length, 18] },
+  { n: 'Exposez 18 médailles au musée', neu: 1, h: 'Elles sont dans Base > Visites.', m: 2000, s: 0, g: s => [Object.keys(s.ach).length, 18] },
   { n: 'Explorez Mars en rover', neu: 1, h: 'Dans Orbite > Mondes, après votre premier habitat.', m: 400, s: 50, g: s => [s.rov.n, 1] },
   { n: 'Rachetez un rival', neu: 1, h: 'Dans Base > Rivaux, dès que votre score dépasse le sien.', m: 800, s: 0, g: s => [Object.keys(s.own).length, 1] },
   { n: 'Trouvez un monde habitable à 80 %', neu: 1, h: 'Pointez vos télescopes dans Orbite > Étoiles.', m: 2000, s: 200, g: s => [Math.max(0, ...s.exo.L.map(w => w.hab)) >= 80 ? 1 : 0, 1] },
@@ -272,6 +272,8 @@ const ACHS = {
   secours: ['Ange gardien', 'Réussir un sauvetage', s => (s.st.sos || 0) > 0], secours5: ['Service d’urgence', 'Réussir 5 sauvetages', s => (s.st.sos || 0) >= 5], lune: ['Poussière grise', 'Se poser sur la Lune', s => (s.st.sat.lune || 0) + (s.st.sat.atterr || 0) > 0], mars: ['Planète rouge', 'Se poser sur Mars', s => (s.st.sat.mars || 0) > 0],
   ville: ['Maire de Mars', 'Loger 100 personnes sur Mars', s => s.col.pop >= 100], mine: ['Chercheur d’or', 'Extraire 100 t de minerais', s => (s.st.ore || 0) >= 100], jup: ['Grand voyage', 'Atteindre Jupiter', s => (s.st.sat.sonde || 0) > 0], sat: ['Seigneur des anneaux', 'Atteindre Saturne', s => (s.st.sat.anneau || 0) > 0],
   perso: ['Ingénieur en chef', 'Faire voler votre propre fusée', s => (s.st.fly.perso || 0) > 0], voyage: ['Quatre horizons', 'Posséder les quatre bases', s => Object.keys(s.sites).length > 3], savant: ['Tout savoir', 'Finir toutes les recherches', s => Object.keys(TECHS).every(t => s.tech[t])],
+  carriere: ['Seconde vie', 'Commencer une nouvelle carrière', s => s.leg.n > 0], epreuve: ['Sans filet', 'Réussir le défi d’une nouvelle carrière', s => s.leg.c > 0], semaine: ['Main sûre', 'Obtenir 3 étoiles au défi de la semaine', s => s.week.t > 2],
+  campus: ['Grand public', 'Ouvrir les huit bâtiments du site de visite', s => Object.keys(s.camp.g).length > 7], duel: ['Beau joueur', 'Gagner 3 défis contre un rival', s => s.boss.won > 2], pacte: ['Main tendue', 'Signer 3 alliances', s => s.boss.pacts > 2],
   pilote: ['Pilote d’essai', 'Obtenir 3 étoiles dans une mission à piloter', s => Object.values(s.pil).some(p => p.st > 2)], pilotes: ['As des trois mondes', 'Obtenir 3 étoiles sur la Lune, Vénus et Titan', s => Object.values(s.pil).filter(p => p.st > 2).length > 2],
   cloche: ['Coup de cloche', 'Entrer en bourse', s => !!s.bourse.on], nuage: ['Tête dans les nuages', 'Atteindre Vénus', s => (s.st.sat.venus || 0) > 0], brume: ['Brume orange', 'Atteindre Titan', s => (s.st.sat.titanm || 0) > 0], geant: ['Bâtisseur de géants', 'Terminer un grand projet', s => ['oeil', 'ville', 'asc'].some(k => G.built(k))],
   rover: ['Traces dans le sable', 'Conduire le rover sur Mars', s => s.rov.n > 0], grotte: ['Spéléologue', 'Trouver les trois grottes de Mars', s => Object.keys(s.rov.cave).length > 2], archi: ['Architecte', 'Une station de 10 modules', s => Object.values(s.sta.m).reduce((a, b) => a + b, 0) >= 10],
@@ -350,6 +352,28 @@ const COL = {
   usinem:  { n: 'Usine de carburant martien', v: [0, 10, 20, 35], c: [80, 160, 300], u: '% de revenus en plus' },
 };
 // --- rivaux ---
+// --- nouvelle carrière : un handicap choisi, un bonus gardé pour toujours ---
+const TRIALS = {
+  '': { n: 'Sans défi', d: 'Seulement le bonus de carrière' }, pret: { n: 'Sans prêt', d: 'Aucune banque ne vous suit' }, vert: { n: 'Tout réutilisable', d: 'Un étage raté à l’atterrissage coûte la moitié du prix de la fusée' },
+  mains: { n: 'À la main', d: 'Pas de mode automatique' }, cher: { n: 'Grand train', d: 'L’entretien coûte deux fois plus' },
+};
+// --- défi de la semaine : la même mission pour tout le monde ---
+const WEEK = { cite: 'Rover lunaire', venus: 'Vol dans les nuages de Vénus', titanm: 'Descente sur Titan', boost: 'Atterrissage au doigt' }, WEEK_T = [300, 550, 800];
+// patrons rivaux : f = visage, al = ce que leur alliance apporte
+const BOSS = [
+  { n: 'Roxane Ferrat', f: 1, t: 'Fonce toujours et adore les défis', al: 'vos contrats paient 10 % de plus', like: 'duel' },
+  { n: 'Idris Valmont', f: 2, t: 'Malin, il vise vos clients', al: 'vos satellites rapportent 8 % de plus', like: 'raid' },
+  { n: 'Solveig Berg', f: 3, t: 'Calme, et fidèle en amitié', al: 'votre recherche avance 15 % plus vite', like: 'ally' },
+], ALLY_DAYS = 90, FRIEND = 40, INVITE = 30;
+// défis entre patrons : [texte, quantité, jours, compteur, possible ?]
+const DUELS = { tir: ['3 tirs réussis', 3, 35, s => s.st.ok, () => true], contrat: ['2 contrats livrés', 2, 50, s => s.st.contracts, s => s.st.contracts > 2], etage: ['3 étages récupérés', 3, 45, s => s.st.recov, s => s.st.recov > 4] };
+// --- site de visite : huit terrains sur deux rangées ; v = M$ par jour au niveau 1, like = voisins appréciés ---
+const CAMPUS = {
+  cjardin: { n: 'Jardin', d: 'Un bassin et de grands arbres', c: 60, v: .6, like: ['chotel', 'cresto'] }, cbout: { n: 'Boutique', d: 'Maquettes, affiches et combinaisons', c: 120, v: 1.2, like: ['cmusee', 'cstat'] },
+  cresto: { n: 'Restaurant', d: 'Une salle ronde et sa terrasse', c: 200, v: 1.8, like: ['cjardin', 'ctour'] }, cmusee: { n: 'Grande halle', d: 'Vos fusées exposées derrière le verre', c: 300, v: 2.4, like: ['cbout', 'cdome'] },
+  chotel: { n: 'Hôtel', d: 'Une chambre avec vue sur les tirs', c: 450, v: 3.4, like: ['cjardin', 'ctour'] }, cdome: { n: 'Planétarium', d: 'Le ciel de toutes vos planètes', c: 700, v: 4.5, like: ['cmusee', 'cstat'] },
+  ctour: { n: 'Belvédère', d: 'Le meilleur endroit pour voir décoller', c: 900, v: 5.5, like: ['chotel', 'cresto'] }, cstat: { n: 'Monument', d: 'Votre première fusée sur une vague d’acier', c: 1200, v: 6, like: ['cbout', 'cdome'] },
+}, CAMP_LV = [0, 1, 2.2, 4.6, 9.5, 19], CAMP_K = 3.2;
 const RIVALS = [{ n: 'Comète Rouge', c: '#d5452b', r: .4, moon: 800, mars: 1700, jup: 640 }, { n: 'Astrelle', c: '#2a9fb0', r: .55, moon: 1000, mars: 1500, jup: 560 }, { n: 'Fjord Spatial', c: '#8a6fc0', r: .7, moon: 1300, mars: 2200, jup: 780 }];
 const JUP_WIN = 1200, POACH = 3, POACH_EVERY = 20;
 // --- événements : le dernier choix est celui pris si l'on ne répond pas ---
@@ -444,7 +468,7 @@ const EVENT_EVERY = 16, EVENT_LIFE = 10;
 const G = {
   s: null, rnd: Math.random, say: () => {},
   fresh(mode = 'normal') {
-    return { v: 1, mode, design: { ...DESIGN, n: 'Aigle' }, site: 'cap', sites: { cap: 1 }, sos: null, ach: {}, tuto: 0, ore: 0, rov: { n: 0, at: 0, cave: {}, ice: 0, best: {} }, pil: {}, exo: { a: 0, L: [], scan: 0, go: null }, staff: [], staffc: [], own: {}, bid: null, story: { k: '', next: 0, done: {} }, daily: null, seen: { moineau: 1 }, up: {}, su: {}, cine: 'long', day: 1, money: MODES[mode].cash, debt: 0, loans: {}, asks: {}, pat: {}, finds: [], deals: [],
+    return { v: 1, mode, design: { ...DESIGN, n: 'Aigle' }, site: 'cap', sites: { cap: 1 }, sos: null, ach: {}, tuto: 0, ore: 0, rov: { n: 0, at: 0, cave: {}, ice: 0, best: {} }, pil: {}, leg: { n: 0, c: 0, ch: '', ok: 0 }, week: { k: 0, best: 0, t: 0 }, camp: { g: {} }, boss: { rel: [0, 0, 0], ask: null, duel: null, ally: null, next: 0, inv: [0, 0, 0], won: 0, pacts: 0 }, exo: { a: 0, L: [], scan: 0, go: null }, staff: [], staffc: [], own: {}, bid: null, story: { k: '', next: 0, done: {} }, daily: null, seen: { moineau: 1 }, up: {}, su: {}, cine: 'long', day: 1, money: MODES[mode].cash, debt: 0, loans: {}, asks: {}, pat: {}, finds: [], deals: [],
       parts: { moteur: 0, coque: 0, elec: 0, panneau: 0 }, shop: { moteur: 0, coque: 0, elec: 0, panneau: 0 }, auto: {}, bot: { keep: 10, on: {}, log: [] }, crew: [], cand: [], miss: [], tour: 2, sta: { m: {}, sup: 0 }, col: { dome: 0, serre: 0, energie: 0, usinem: 0, pop: 0 }, riv: null, ev: null, evr: [], then: [], fx: null, inf: {}, gp: {}, bourse: { on: 0, fl: 0, px: 0, conf: 60, div: 1, h: [], goal: null, next: 0, hold: {}, sh: [], won: 0 }, pref: { trip: 'tour', hand: false, mus: true, fx: true, voix: true }, brand: { n: 'Cap Orbite', skin: 0, acc: 0, logo: 0 }, gv: 2, sci: 0, rep: 50, fuel: { k: 25, m: 0 }, on: { k: true, m: true },
       padb: 0, depot: 0, lvl: { usine: 0, labo: 0, pas: 0, pas2: 0, raffk: 0, cuvek: 0, raffm: 0, cuvem: 0, visite: 0 }, tech: {}, id: 10,
       lines: [{ k: 's', id: 'meteo', left: 3, tot: 6 }], rockets: [{ u: 1, id: 'moineau', fl: 0 }], fix: [], sats: {}, orbit: [],
@@ -484,7 +508,7 @@ const G = {
     if (t <= 0 || !this.has(FUEL[f]) || !this.pay(t * FUEL[f].buy)) return false;
     s.fuel[f] += t; return true;
   },
-  borrow() { const s = this.s; if (s.debt + LOAN > LOAN_MAX) return false; s.debt += LOAN; s.money += LOAN; return true; },
+  borrow() { const s = this.s; if (this.trial('pret') || s.debt + LOAN > LOAN_MAX) return false; s.debt += LOAN; s.money += LOAN; return true; },
   repay() { const s = this.s, a = Math.min(LOAN, s.debt, Math.max(0, s.money)); if (a <= 0) return false; s.debt -= a; s.money -= a; return true; },
   // Filet de sécurité : plus d'argent, plus de crédit.
   rescue() { const s = this.s; if (!this.broke()) return false; s.money = 40; s.debt = 80; s.rep = Math.max(10, s.rep - 10); return true; },
@@ -492,7 +516,7 @@ const G = {
 
   // --- prêts sur demande ---
   chance(i) { return Math.min(.98, LOANS[i].a + LOANS[i].k * this.s.rep); },
-  ask(i) { const s = this.s; if (!this.has(LOANS[i]) || s.loans[i] || s.asks[i]) return false; s.asks[i] = { left: LOANS[i].d }; return true; },
+  ask(i) { const s = this.s; if (this.trial('pret') || !this.has(LOANS[i]) || s.loans[i] || s.asks[i]) return false; s.asks[i] = { left: LOANS[i].d }; return true; },
   payBack(i) { const s = this.s, a = Math.min(LOANS[i].m / 4, s.loans[i] || 0, Math.max(0, s.money)); if (a <= 0) return false; s.money -= a; s.loans[i] -= a; if (s.loans[i] < .01) delete s.loans[i]; return true; },
   owed() { return this.s.debt + Object.values(this.s.loans).reduce((a, b) => a + b, 0); },
   interest() { return this.s.debt * .001 + Object.entries(this.s.loans).reduce((a, [i, m]) => a + m * LOANS[i].r, 0); },
@@ -531,7 +555,7 @@ const G = {
     if (!r) return;
     const c = x.cost + r.cost + r.t * FUEL[r.fuel].buy;
     s.offers.push({ i: s.id++, f, who: CLIENTS[Math.floor(this.rnd() * CLIENTS.length)],
-      pay: Math.round(c * k * this.mode().pay * (1.35 + s.rep / 250 + this.rnd() * .25)), days: x.days + r.days + 40 + Math.floor(this.rnd() * 30), ttl: 25 });
+      pay: Math.round(c * k * (this.pact(0) ? 1.1 : 1) * this.legacy() * this.mode().pay * (1.35 + s.rep / 250 + this.rnd() * .25)), days: x.days + r.days + 40 + Math.floor(this.rnd() * 30), ttl: 25 });
   },
   sign(i) {
     const s = this.s, k = s.offers.findIndex(o => o.i === i); if (k < 0 || s.jobs.length >= 4) return false;
@@ -611,7 +635,7 @@ const G = {
         const stage = R.ship ? 'Booster' : 'Premier étage', l = this.lv(o.r.id, 're');
         out.push(o.back ? `${stage} récupéré (vol n° ${o.r.fl + 1})` : `${stage} perdu à l’atterrissage`);
         if (o.home) out.push(o.ship ? 'Vaisseau récupéré' : 'Vaisseau perdu au retour');
-        if (o.back) s.st.recov++;
+        if (o.back) s.st.recov++; else if (this.trial('vert')) { const m = Math.round(R.cost / 2); s.money -= m; out.push(`Défi « Tout réutilisable » : −${fmt(m)}`); }
         if (o.back && o.ship) { s.st.whole = (s.st.whole || 0) + 1; out.push('Fusée entière récupérée'); }
         if (o.back || o.ship) {
           const fl = o.r.fl + 1, all = !R.ship || (o.back && o.ship);
@@ -638,17 +662,17 @@ const G = {
 
   // --- économie quotidienne ---
   rev(f) { const l = this.tier(f); return this.base(f) * (l ? 1 + CONST[l - 1][1] : 1); },
-  upkeep() { return (.05 + Object.values(this.s.lvl).reduce((a, b) => a + b, 0) * .06 + this.s.crew.length * .04 + this.s.staff.length * STAFF_PAY) * this.mode().up * (1 - this.skill('gestion')) * (this.seat('quasar') ? .9 : 1) * (this.s.tech.ia4 ? .75 : 1); },
+  upkeep() { return (.05 + Object.values(this.s.lvl).reduce((a, b) => a + b, 0) * .06 + this.s.crew.length * .04 + this.s.staff.length * STAFF_PAY) * (this.trial('cher') ? 2 : 1) * this.mode().up * (1 - this.skill('gestion')) * (this.seat('quasar') ? .9 : 1) * (this.s.tech.ia4 ? .75 : 1); },
   // --- constellations : abonnements quotidiens, usure deux fois plus lente ---
   tier(f) { const k = NAMES[f] ? active(this.s, f) : 0; return CONST.filter(c => k >= c[0]).length; },
   base(f) { const T = this.s.tech; return SATS[f].rev * (T.sol1 ? 1.1 : 1) * (T.sol3 && f === 'centrale' ? 1.5 : 1) * (T.nuc2 && DEEP.includes(SATS[f].o) ? 1.5 : 1) * this.more('sol') * this.boost(f) * (1 + this.skill('logiciel')) * (1 + .1 * this.stars(f)) * (f === 'internet' ? Math.min(2.5, 1 + .06 * active(this.s, 'internet')) : 1); },
   subs(f) { const l = this.tier(f); return l ? this.base(f) * active(this.s, f) * CONST[l - 1][1] : 0; },
-  satRev() { return this.s.orbit.reduce((a, o) => a + this.rev(o.f), 0) * (this.seat('helio') ? 1.03 : 1); },
-  income() { return this.satRev() + this.royal() + this.val('visite') * this.spot().vis + this.staRev() + this.colRev() + this.ownRev() + this.divRev() + this.projRev() + (this.s.tech.nuc5 ? 80 : 0); },
+  satRev() { return this.s.orbit.reduce((a, o) => a + this.rev(o.f), 0) * (this.seat('helio') ? 1.03 : 1) * (this.pact(1) ? 1.08 : 1) * this.legacy(); },
+  income() { return this.satRev() + this.royal() + this.val('visite') * this.spot().vis + this.staRev() + this.colRev() + this.ownRev() + this.divRev() + this.projRev() + this.campRev() + (this.s.tech.nuc5 ? 80 : 0); },
   net() { return this.income() - this.upkeep() - this.interest() - this.payout(); },
   // tendance affichée : ateliers compris (leur argent bouge dans factory())
   trend() { return this.net() + this.partRev(); },
-  sciDay() { return (this.val('labo') + this.s.orbit.reduce((a, o) => a + this.sciOf(o.f), 0) + this.staSci()) * (this.seat('boreal') ? 1.1 : 1) * (this.s.tech.ia5 ? 1.25 : 1) * this.more('ia') + this.projSci(); },
+  sciDay() { return (this.val('labo') + this.s.orbit.reduce((a, o) => a + this.sciOf(o.f), 0) + this.staSci()) * (this.seat('boreal') ? 1.1 : 1) * (this.pact(2) ? 1.15 : 1) * (this.s.tech.ia5 ? 1.25 : 1) * this.more('ia') + this.projSci(); },
   tick() {
     const s = this.s; s.day++;
     const net = this.net(); s.money += this.off ? Math.max(0, net) : net; s.sci += this.sciDay(); if (s.pad > 0) s.pad--; if (s.padb > 0) s.padb--; if (s.lvl.pas2 && s.pad > 0 && !s.padb) { s.padb = s.pad; s.pad = 0; }
@@ -697,7 +721,7 @@ const G = {
   load(o) {
     if (!o || o.v !== 1 || typeof o.money !== 'number' || !Array.isArray(o.orbit) || !o.lvl || !o.st) return false;
     const f = this.fresh(); this.why = undefined;
-    this.s = { ...f, ...o, lvl: { ...f.lvl, ...o.lvl }, st: { ...f.st, ...o.st }, fuel: { ...f.fuel, ...o.fuel }, col: { ...f.col, ...o.col }, sta: { ...f.sta, ...o.sta }, bourse: { ...f.bourse, ...o.bourse }, bot: { ...f.bot, ...o.bot }, parts: { ...f.parts, ...o.parts }, shop: { ...f.shop, ...o.shop }, pref: { ...f.pref, ...o.pref }, brand: { ...f.brand, ...o.brand }, design: { ...f.design, ...o.design }, sites: { ...f.sites, ...o.sites }, rov: { ...f.rov, ...o.rov }, exo: { ...f.exo, ...o.exo }, story: { ...f.story, ...o.story } };
+    this.s = { ...f, ...o, lvl: { ...f.lvl, ...o.lvl }, st: { ...f.st, ...o.st }, fuel: { ...f.fuel, ...o.fuel }, col: { ...f.col, ...o.col }, sta: { ...f.sta, ...o.sta }, bourse: { ...f.bourse, ...o.bourse }, boss: { ...f.boss, ...o.boss }, bot: { ...f.bot, ...o.bot }, parts: { ...f.parts, ...o.parts }, shop: { ...f.shop, ...o.shop }, pref: { ...f.pref, ...o.pref }, brand: { ...f.brand, ...o.brand }, design: { ...f.design, ...o.design }, sites: { ...f.sites, ...o.sites }, rov: { ...f.rov, ...o.rov }, exo: { ...f.exo, ...o.exo }, story: { ...f.story, ...o.story } };
     if (o.tuto === undefined) this.s.tuto = -1; if (!o.ach) this.medals(true);
     // parties d'avant la 1.6 : la liste d'objectifs s'est allongée et la colonie n'existait pas
     if (!o.gv) { const old = GOALS.map((g, i) => g.neu ? -1 : i).filter(i => i >= 0); this.s.goal = o.goal < old.length ? old[o.goal] : GOALS.findIndex((g, i) => g.neu && i > old[old.length - 1]); this.s.gv = 2; if (!o.col) this.s.col.pop = 3 * (this.s.st.sat.mars || 0); }
@@ -805,7 +829,7 @@ Object.assign(G, {
     if (on.ore && s.ore >= 1 && this.orePrice() > 9) { const m = this.sellOre(); if (m) this.note(`Minerais vendus : +${fmt(m)}`); }
     this.series();
   },
-  setBot(k) { const b = this.s.bot; if (k === 'all' || k === 'none') { for (const r in BOT) b.on[r] = k === 'all'; } else b.on[k] = !b.on[k]; if (k !== 'none') this.robot(); },
+  setBot(k) { const b = this.s.bot; if (this.trial('mains')) return; if (k === 'all' || k === 'none') { for (const r in BOT) b.on[r] = k === 'all'; } else b.on[k] = !b.on[k]; if (k !== 'none') this.robot(); },
   keepAt(d) { const b = this.s.bot, i = KEEP.indexOf(b.keep); b.keep = KEEP[Math.max(0, Math.min(KEEP.length - 1, i + d))]; },
   botState(k) { // ce que fait la règle, ou ce qui la retient
     const s = this.s, w = x => ['wait', x], ok = x => ['ok', x], low = c => w(`Attend ${fmt(c + s.bot.keep)} en caisse`); if (!s.bot.on[k]) return ['', ''];
@@ -986,11 +1010,63 @@ Object.assign(G, {
     const sci = 20 + 30 * n, m = Math.round(this.big() * .08 * (n + 1)); p.n++; p.at = s.day + PILOT_WAIT; s.sci += sci; s.money += m; out.push(`+${fmt(m)} et +${sci} recherche`);
     if (n > p.st) { p.st = n; out.push(`${n} étoile${n > 1 ? 's' : ''} : +${n * 10} % de revenus ici, pour toujours`); } if (v > p.best) { if (p.best && P.m) out.push(`Nouveau record : ${v} ${P.m}`); p.best = v; } return { n, out };
   },
+  // --- nouvelle carrière ---
+  trial(k) { const l = this.s.leg; return l.ch === k && !l.ok; },
+  legacy() { const l = this.s.leg; return 1 + .25 * l.n + .1 * l.c; },
+  canCareer() { const s = this.s; return (s.st.arche || 0) > 0 || s.goal >= GOALS.findIndex(g => g.n === 'Entrez en bourse'); },
+  career(ch) { if (!this.canCareer() || !(ch in TRIALS)) return false; const o = this.s, s = this.s = this.fresh(o.mode); s.leg = { n: o.leg.n + 1, c: o.leg.c, ch, ok: 0 }; s.money += 200 * s.leg.n; s.ach = { ...o.ach }; s.brand = { ...o.brand }; s.pref = { ...o.pref, trip: 'tour' }; s.cine = o.cine; s.week = { ...o.week }; s.tuto = -1; return true; },
+  proof() { const s = this.s, l = s.leg; if (l.ch && !l.ok && s.st.sat.mars > 0) { l.ok = 1; l.c++; this.say(`Défi « ${TRIALS[l.ch].n} » réussi : +10 % de revenus pour toujours, et la contrainte disparaît`); } },
+
+  // --- défi de la semaine : les semaines commencent le lundi, à l'heure universelle ---
+  week(now = Date.now()) { const d = Math.floor(now / 864e5), k = Math.floor((d + 3) / 7), th = new Date((k * 7) * 864e5), y0 = Date.UTC(th.getUTCFullYear(), 0, 1), s = this.s; if (s.week.k !== k) s.week = { k, best: 0, t: 0 }; return { k, no: 1 + Math.floor((+th - y0) / 6048e5), g: Object.keys(WEEK)[k % 4], seed: 1 + k * 7919 % 991, left: 7 - (d + 3) % 7 }; },
+  weekRun(v) { const s = this.s, w = (this.week(), s.week), n = Math.max(0, Math.min(1000, Math.round(+v || 0))), t = WEEK_T.filter(x => n >= x).length, out = { v: n, t, up: n > w.best, m: 0, sci: 0 }; if (out.up) w.best = n; if (t > w.t) { out.m = Math.round(this.big() * .3) * (t - w.t); out.sci = 40 * (t - w.t); s.money += out.m; s.sci += out.sci; w.t = t; } return out; },
+
+  // --- site de visite ---
+  campOpen() { return this.s.lvl.visite > 0; },
+  campAt(k) { const g = this.s.camp.g; const i = Object.keys(g).find(i => g[i].k === k); return i === undefined ? -1 : +i; },
+  campLikes(i) { const g = this.s.camp.g, x = g[i]; if (!x) return 0; const c = i % 4, near = [i - 4, i + 4, c > 0 ? i - 1 : -1, c < 3 ? i + 1 : -1]; return near.filter(j => g[j] && CAMPUS[x.k].like.includes(g[j].k)).length; },
+  campGain(i) { const x = this.s.camp.g[i]; return x ? CAMPUS[x.k].v * CAMP_LV[x.lv] * (1 + .25 * this.campLikes(i)) : 0; },
+  campRev() { return this.campOpen() ? Object.keys(this.s.camp.g).reduce((a, i) => a + this.campGain(+i), 0) * this.spot().vis : 0; },
+  campCost(k) { const i = this.campAt(k), lv = i < 0 ? 0 : this.s.camp.g[i].lv; return lv > 4 ? 0 : Math.round(CAMPUS[k].c * CAMP_K ** lv); },
+  campBuild(k, i) { const g = this.s.camp.g, at = this.campAt(k), c = this.campCost(k); if (!this.campOpen() || !c || at < 0 && (g[i] || !(i >= 0 && i < 8)) || !this.pay(c)) return false; if (at < 0) g[i] = { k, lv: 1 }; else g[at].lv++; return true; },
+  campMove(a, b) { const g = this.s.camp.g; if (a === b || !g[a] || !(b >= 0 && b < 8)) return false; const x = g[b]; g[b] = g[a]; if (x) g[a] = x; else delete g[a]; return true; },
+
+  // --- patrons rivaux : relations, défis, alliances, clients disputés. On n'y perd jamais d'argent sans l'avoir choisi ---
+  pact(i) { const a = this.s.boss.ally; return !!a && a.r === i; },
+  bond(i, d) { const b = this.s.boss; b.rel[i] = Math.max(-100, Math.min(100, b.rel[i] + d)); },
+  prize() { return Math.round(this.big() * .6); },
+  patrons() {
+    const s = this.s, b = s.boss; if (this.off || !s.riv) return; if (b.ask && (s.own[b.ask.r] || --b.ask.left <= 0)) { if (b.ask.k === 'raid') this.bossNo(); else b.ask = null; } if (b.ally && (s.own[b.ally.r] || --b.ally.left <= 0)) { this.say(`Fin de l’alliance avec ${RIVALS[b.ally.r].n}`); b.ally = null; }
+    const u = b.duel; if (u) { const D = DUELS[u.k], p = D[3](s) - u.b, r = Math.floor(D[1] * Math.min(1, (s.day - u.d) / u.end)); u.me = Math.min(D[1], p); u.him = r;
+      if (p >= D[1]) { const m = this.prize(); s.money += m; b.won++; this.bond(u.r, 10); b.duel = null; this.say(`Défi gagné contre ${BOSS[u.r].n} : +${fmt(m)}`); } else if (r >= D[1] || s.own[u.r]) { this.bond(u.r, 5); b.duel = null; this.say(`${BOSS[u.r].n} gagne le défi. Vous ne perdez rien`); } }
+    if (!b.next) b.next = s.day + 12; if (s.day < b.next || b.ask) return; b.next = s.day + 20 + Math.floor(this.rnd() * 12); const R = [0, 1, 2].filter(i => !s.own[i]); if (!R.length) return; const i = R[Math.floor(this.rnd() * R.length)], want = this.rnd() < .6 ? BOSS[i].like : ['duel', 'raid', 'ally'][Math.floor(this.rnd() * 3)];
+    if (want === 'raid' && s.offers.length) { const o = [...s.offers].sort((a, c) => c.pay - a.pay)[0]; o.ttl = Math.max(o.ttl, 10); b.ask = { k: 'raid', r: i, o: o.i, who: o.who, pay: o.pay, left: 8 }; } else if (want === 'ally' && !b.ally && b.rel[i] >= 10) b.ask = { k: 'ally', r: i, left: 12 };
+    else if (!b.duel) { const D = Object.keys(DUELS).filter(k => DUELS[k][4](s)); b.ask = { k: 'duel', r: i, g: D[Math.floor(this.rnd() * D.length)], left: 12 }; }
+    if (b.ask) this.say(`${BOSS[i].n} vous appelle : voyez Rivaux`);
+  },
+  raidCost() { const a = this.s.boss.ask; return a && a.k === 'raid' ? Math.max(1, Math.round(a.pay * .08)) : 0; },
+  bossYes() {
+    const s = this.s, b = s.boss, a = b.ask; if (!a) return ''; const x = BOSS[a.r];
+    if (a.k === 'duel') { const D = DUELS[a.g]; b.duel = { r: a.r, k: a.g, b: D[3](s), d: s.day, end: Math.round(D[2] * (.75 + this.rnd() * .4)), me: 0, him: 0 }; b.ask = null; return 'Défi accepté : à vous de jouer'; }
+    if (a.k === 'ally') { b.ally = { r: a.r, left: ALLY_DAYS }; b.pacts++; this.bond(a.r, 10); b.ask = null; return `Alliance signée : ${x.al}`; }
+    if (!this.pay(this.raidCost())) return ''; b.ask = null; this.bond(a.r, -5); return `${a.who} reste avec vous`;
+  },
+  bossNo() { // laisser partir un client rapproche ; refuser un défi fâche un peu
+    const s = this.s, b = s.boss, a = b.ask; if (!a) return ''; b.ask = null; if (a.k === 'raid') { s.offers = s.offers.filter(o => o.i !== a.o); this.bond(a.r, 8); this.say(`${a.who} signe avec ${RIVALS[a.r].n}`); return 'Vous laissez ce client partir'; } this.bond(a.r, a.k === 'duel' ? -4 : -2); return 'Refus envoyé, sans rancune';
+  },
+  bossDare() { // répondre par une meilleure offre : une chance sur deux
+    const s = this.s, b = s.boss, a = b.ask; if (!a || a.k !== 'raid') return null; b.ask = null; this.bond(a.r, -10); const o = s.offers.find(o => o.i === a.o), ok = this.rnd() < .55; if (ok && o) o.pay = Math.round(o.pay * 1.15); else s.offers = s.offers.filter(x => x !== o); return ok;
+  },
+  invCost() { return Math.max(5, Math.round(this.big() * .1)); },
+  invite(i) { const s = this.s, b = s.boss; if (s.own[i] || b.inv[i] > s.day || !this.pay(this.invCost())) return false; b.inv[i] = s.day + INVITE; this.bond(i, i === 2 ? 20 : 14); return true; },
+  unite(i) { const s = this.s, b = s.boss; if (s.own[i] || b.ally || b.rel[i] < FRIEND) return false; b.ally = { r: i, left: ALLY_DAYS }; b.pacts++; return true; },
+
   // --- à faire maintenant : ce qui attend une décision, du plus pressé au moins pressé ; ce que le mode automatique fait déjà n'y est pas ---
   todo() {
     const s = this.s, on = s.bot.on, L = [], add = (go, a, t, d) => L.push({ go, a, t, d }), pl = (n, x) => `${n} ${x}${n > 1 ? 's' : ''}`, ready = Object.values(s.sats).some(n => n > 0);
     if (s.ev) add('base:jeu', EVENTS[s.ev.k].a, EVENTS[s.ev.k].n, `Votre réponse est attendue sous ${s.ev.left} j`);
     if (s.sos) add('base:jeu', 'capsule', SOS[s.sos.k].n, `Appel au secours, il reste ${s.sos.left} j`);
+    if (s.boss.ask) add('base:riv:ask', 'visage' + BOSS[s.boss.ask.r].f, `${BOSS[s.boss.ask.r].n} attend votre réponse`, { duel: 'Un défi', ally: 'Une alliance', raid: 'Un client disputé' }[s.boss.ask.k] + `, encore ${s.boss.ask.left}\u00a0j`);
     if (s.money < 0) add('base:fin', 'telecom', 'La caisse est dans le rouge', 'Un prêt ou un brevet peut aider');
     if (s.story.k) add('base:jeu', 'mars', 'Une histoire vous attend', 'Un choix à faire dans Mission');
     if (s.bid) add('base:jeu', s.bid.f, 'Une enchère est ouverte', `${SATS[s.bid.f].n}, encore ${s.bid.left} j`);
@@ -1004,9 +1080,11 @@ Object.assign(G, {
     const B = Object.keys(BRANCHES).filter(b => this.endless(b) && s.sci >= this.infCost(b)); if (B.length && !on.inf) add('labo:tech', 'sonde', 'Recherche sans fin', BRANCHES[B[0]].inf);
     const G2 = Object.keys(PROJ).filter(k => { const c = this.projCost(k); return c && this.projOpen(k) && !(s.gp[k] || {}).left && s.money >= c[0] && s.sci >= c[1]; }); if (G2.length) add('labo:gp', { oeil: 'oeil4', ville: 'bulle', asc: 'port', ess: 'essaim' }[G2[0]], G2.length > 1 ? `${G2.length} grands projets peuvent avancer` : PROJ[G2[0]].n, G2.length > 1 ? G2.map(k => PROJ[k].n).join(', ') : 'La prochaine étape peut commencer');
     const V = Object.keys(PILOT).filter(k => this.pilReady(k)); if (V.length) add('orbite:col:pil', V[0], V.length > 1 ? `${V.length} missions à piloter` : PILOT[V[0]].n, V.length > 1 ? 'À vous les commandes : ' + V.map(k => ({ cite: 'Lune', venus: 'Vénus', titanm: 'Titan' }[k])).join(', ') : `Une mission à piloter, ${this.stars(V[0])} étoile${this.stars(V[0]) > 1 ? 's' : ''} sur 3`);
+    this.week(); if (!s.week.best && s.st.ok > 1) add('base:jeu:sem', 'capsule', 'Défi de la semaine', WEEK[this.week().g]);
     if (this.rovReady()) add('orbite:col:rov', 'rover', 'Rover martien', 'La batterie est pleine');
     if (s.crew.some(a => a.st === 'base' && !a.lv) && !on.crew) add('orbite:crew', 'capsule', 'Des astronautes à entraîner', s.crew.filter(a => a.st === 'base' && !a.lv).map(a => a.n.split(' ')[0]).join(', '));
     if (s.finds.length && !on.idea) add('base:fin', 'meteo', `${pl(s.finds.length, 'invention')} du labo`, 'À vendre ou à louer');
+    if (this.campOpen()) { const k = Object.keys(CAMPUS).filter(k => this.campAt(k) < 0).find(k => s.money >= CAMPUS[k].c * 4); if (k) add('base:mus', k, 'Un terrain libre sur le site de visite', `${CAMPUS[k].n} : ${fmt(CAMPUS[k].c)}`); }
     if (!s.bourse.on && this.canList()) add('base:bou', 'telecom', 'Votre entreprise peut entrer en bourse', 'Vous gardez toujours la majorité');
     return L;
   },
@@ -1077,7 +1155,7 @@ Object.assign(G, {
     }
     if (s.riv.mars && s.riv.j0 === undefined) { s.riv.j0 = s.day; s.riv.jup = s.st.sat.sonde ? 'vous' : ''; if (!s.riv.jup) this.say('Nouvelle course : qui atteindra Jupiter en premier ?'); }
     else if (s.riv.mars && !s.riv.jup) { if (s.st.sat.sonde) { s.riv.jup = 'vous'; s.money += JUP_WIN; this.say(`Vous atteignez Jupiter avant vos rivaux : +${fmt(JUP_WIN)}`); } else { const r = this.rivals().find(r => !r.own && r.jup); if (r) { s.riv.jup = r.n; this.say(`${r.n} atteint Jupiter en premier`); } } }
-    this.team(); this.sky();
+    this.team(); this.sky(); this.patrons(); this.proof();
     if (s.tech.equipage) { this.scout(); if (s.day % 8 === 0 && s.tour < 6) s.tour++; }
     for (const a of s.crew) if (a.st !== 'base' && --a.left <= 0) {
       if (a.st === 'train') { a.lv++; this.say(`${a.n} atteint le niveau ${a.lv}`); }
@@ -1152,4 +1230,4 @@ Object.assign(G, {
   projSci() { return this.gain('oeil'); },
 });
 function fmt(x) { const a = Math.abs(x); return x.toLocaleString('fr-FR', { minimumFractionDigits: 0, maximumFractionDigits: a >= 100 ? 0 : a < 1 ? 2 : 1 }) + ' M$'; }
-if (typeof module !== 'undefined') module.exports = { PILOT, BRANCHES, PROJ, FIRMS, DIVS, FAULTS, DEPOT, STORIES, DAILY, LANDS, DOMAINS, TALENTS, CORE, MODS, SW, SH, mor, FAR, PLANS, MODES, SITES, SOS, ACHS, BOT, KEEP, PARTS, COL, EVENTS, CONST, UPS, LOANS, G, SATS, ROCKETS, TECHS, BUILD, GOALS, FUEL, ORBITS };
+if (typeof module !== 'undefined') module.exports = { TRIALS, WEEK, CAMPUS, BOSS, DUELS, PILOT, BRANCHES, PROJ, FIRMS, DIVS, FAULTS, DEPOT, STORIES, DAILY, LANDS, DOMAINS, TALENTS, CORE, MODS, SW, SH, mor, FAR, PLANS, MODES, SITES, SOS, ACHS, BOT, KEEP, PARTS, COL, EVENTS, CONST, UPS, LOANS, G, SATS, ROCKETS, TECHS, BUILD, GOALS, FUEL, ORBITS };
