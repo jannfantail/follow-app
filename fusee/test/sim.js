@@ -196,4 +196,11 @@ const c = JSON.parse(JSON.stringify(G.s)); assert(G.load(c)); assert(!G.load({ v
   s.ev = null; s.bourse.fl = .4; s.bourse.div = 2; m = s.money; G.away(9999); assert(s.money >= m); assert(!Object.keys(s.bourse.hold).some(k => k === 'titane'));
   const old = JSON.parse(JSON.stringify(s)); delete old.bourse; delete old.then; delete old.evr; assert(G.load(JSON.parse(JSON.stringify(old)))); G.s.ev = null; for (let i = 0; i < 50; i++) G.tick(); assert(G.s.bourse.hold && Number.isFinite(G.s.money));
 }
+{ // à faire, missions à piloter
+  const { PILOT } = require('../web/game.js'), art = require('fs').readFileSync(__dirname + '/../web/tex.js', 'utf8'); G.rnd = rng(9); let s = G.s = G.fresh(), n = 0; for (const x of G.todo()) assert(x.t && x.d && /^[a-z]+(:[a-z]+){0,2}$/.test(x.go), JSON.stringify(x));
+  for (const k in PILOT) { assert.strictEqual(G.pilot(k, 999), null); s.st.sat[k] = 1; const r0 = G.base(k), m = s.money; let q = G.pilot(k, 0); assert(q.n === 0 && s.money > m); assert.strictEqual(G.pilot(k, 999), null, 'il faut attendre'); s.day += 8; q = G.pilot(k, 999); assert(q.n === 3 && Math.abs(G.base(k) / r0 - 1.3) < 1e-9); s.day += 8; G.pilot(k, 0); assert.strictEqual(G.stars(k), 3); }
+  s.tech = Object.fromEntries(Object.keys(TECHS).map(t => [t, 1])); s.money = 1e7; s.sci = 1e6; s.day += 9; s.st.sat.mars = 1; s.st.ok = 20; s.st.launch = 20; s.st.contracts = 9; s.sta.m.coeur = 1; s.sta.sup = 3; s.rockets = [{ u: 1, id: 'titan', fl: 0 }]; s.sats = { meteo: 2 }; s.pad = 0; s.jobs = []; s.lines = []; G.happen('comete');
+  const L = G.todo(); assert(L.length > 6, String(L.length)); assert.strictEqual(L[0].go, 'base:jeu'); s.bot.on = { own: true, inf: true }; n = G.todo().length; assert.strictEqual(n, L.length - 2, 'le mode automatique retire ses tâches'); assert(G.soon().length <= 5);
+  const old = JSON.parse(JSON.stringify(s)); delete old.pil; assert(G.load(old)); assert(G.stars('venus') === 0); G.tick(); G.todo();
+}
 console.log(`Sauvetages : ${saved}`); console.log(`OK : ${won}/20 parties arrivent sur Mars`);

@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <title>Cap Orbite</title>
 <meta name="claude:search" content="Jeu de gestion spatiale en français pour téléphone. Le joueur construit des fusées et des satellites, produit le carburant, choisit la fonction de chaque satellite, signe des contrats, lance, récupère et met à jour ses fusées, puis fait évoluer sa base jusqu'à Mars. Lancements, atterrissages et arrivées sur la Lune et Mars en cinématiques. Scène illustrée de base de lancement au crépuscule. Genre tycoon, simulation d'entreprise de fusées.">
-<meta name="version" content="3.3">
-<meta name="nouveautes" content="20 nouvelles recherches en quatre branches, puis des recherches sans fin|Vénus, Titan et une base lunaire habitée|Grands projets dans Labo > Projets : télescope géant, ville martienne, ascenseur spatial, essaim solaire">
+<meta name="version" content="3.4">
+<meta name="nouveautes" content="Bouton « À faire » : tout ce qui vous attend, et un toucher pour y aller|Trois missions à piloter : rover lunaire, vol dans les nuages de Vénus, descente sur Titan|Des étoiles qui augmentent vos revenus pour toujours">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Barlow:wght@400;500;600&display=swap">
 <style id="hint"></style>
@@ -18,7 +18,7 @@ body{margin:0;color-scheme:light;background:var(--deep);color:var(--ink);font:16
 h1,h2,h3,.num,nav button,.b{font-family:"Barlow Condensed","Roboto Condensed",sans-serif-condensed,sans-serif}
 h1,h2,h3,p{margin:0}
 #scene{position:relative;flex:0 0 36%;min-height:190px;background:var(--deep);}
-#app.fly{background:var(--deep)}#app.fly #scene{flex-basis:100%}#app.fly main,#app.fly nav,#app.fly #speed{display:none}
+#app.fly{background:var(--deep)}#app.fly #scene{flex-basis:100%!important}#app.fly main,#app.fly nav,#app.fly #speed{display:none}
 canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
 #hud{position:absolute;inset:0 0 auto;padding:10px 12px;display:flex;justify-content:space-between;gap:8px;color:#fff;pointer-events:none;text-shadow:0 1px 3px #062027}
 #hud .num{font-size:28px;font-weight:700;line-height:1}#hud small{font-size:14px;display:block;margin-top:3px}
@@ -59,7 +59,8 @@ nav button{border:0;background:none;color:#d4e6e6;min-height:58px;padding:6px 0;
 nav svg{display:block;width:24px;height:24px;margin:0 auto 2px;fill:none;stroke:currentColor;stroke-width:2;stroke-linejoin:round;stroke-linecap:round}
 nav button[aria-current=page]{background:#fff;color:var(--ink)}
 nav i{position:absolute;top:6px;right:calc(50% - 20px);width:9px;height:9px;border-radius:5px;background:#ff6a4d}
-#toast{flex:none;display:flex;align-items:center;gap:10px;width:100%;height:46px;padding:0 14px;border:0;background:var(--ink);color:#fff;font-family:inherit;font-size:14px;line-height:1.25;text-align:left}
+#news{flex:none;display:flex;background:var(--ink)}#todo{flex:none;border:0;border-right:1px solid #ffffff26;padding:0 12px 0 14px;background:#17525f;color:#fff;font:600 15px "Barlow Condensed","Roboto Condensed",sans-serif-condensed,sans-serif}#todo i{font-style:normal;display:inline-block;min-width:22px;margin-left:7px;padding:1px 5px;border-radius:10px;background:#ffd27a;color:#2a1a06;text-align:center;font-size:13px}.do{display:grid;grid-template-columns:56px minmax(0,1fr) 14px;gap:12px;align-items:center;width:100%;min-height:64px;padding:8px 0;border:0;border-bottom:1px solid var(--line);background:none;color:inherit;font:inherit;text-align:left}.do svg{width:56px;height:56px;border-radius:10px;background:radial-gradient(90% 60% at 25% 100%,#ffd9a6,#ffd9a600),linear-gradient(#2c7482,#e59a80)}.do b{display:block;font-size:17px}.do::after{content:'';width:9px;height:9px;border:solid #4a6268;border-width:2.5px 2.5px 0 0;transform:rotate(45deg)}.star{letter-spacing:2px;color:#a86400;font-size:19px;white-space:nowrap}@media(max-width:430px){#toast b span{display:none}}
+#toast{flex:1;min-width:0;display:flex;align-items:center;gap:10px;height:46px;padding:0 14px;border:0;background:var(--ink);color:#fff;font-family:inherit;font-size:14px;line-height:1.25;text-align:left}
 #toast div{flex:1;min-width:0;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}#toast b{flex:none;color:#8fe0ee;font-weight:600}#toast b i{font-style:normal;display:inline-block;min-width:20px;margin-left:6px;padding:1px 5px;border-radius:10px;background:#ff6a4d;color:#2a0d06;text-align:center;font-size:12px}
 #toast.new div{animation:nouv .5s}@keyframes nouv{from{opacity:.4;transform:translateY(6px)}}@media(prefers-reduced-motion:reduce){#toast.new div{animation:none}}
 .log{list-style:none;margin:10px 0 18px;padding:0!important}.log li{display:grid;grid-template-columns:78px minmax(0,1fr);gap:8px;padding:9px 0;border-bottom:1px solid var(--line);line-height:1.35}.log small{color:#4a6268}.stick{position:sticky;bottom:-22px;margin:0 -18px -22px;padding:12px 18px 18px;background:#fff;box-shadow:0 -6px 12px #0c2a3118}.stick .b{width:100%}
@@ -87,7 +88,7 @@ textarea{width:100%;height:80px;font-size:16px;margin:10px 0;border:1px solid #8
 .log{margin:8px 0 16px;padding-left:18px}
 /* matière : grain, relief des boutons, vignettes éclairées */
 main{background:linear-gradient(#ffffffa6,#f6f9f7a6),var(--grain),#fff}
-#app.fly #toast,#app.fly #hud{display:none}
+#app.fly #news,#app.fly #hud{display:none}
 #cap{top:10.5%}#cap.count{font-size:112px;line-height:1;text-align:left;padding-left:22px}#tele{position:absolute;left:16px;bottom:calc(7.5% + 14px);color:#fff;white-space:pre;font:600 17px/1.35 "Barlow Condensed","Roboto Condensed",sans-serif-condensed,sans-serif;font-variant-numeric:tabular-nums;text-shadow:0 1px 4px #000;pointer-events:none}
 #skip{display:none;position:absolute;right:14px;bottom:calc(7.5% + 12px);min-height:44px;padding:0 18px;border:1px solid #ffffff80;border-radius:22px;background:#02080b99;color:#fff;font:600 17px "Barlow Condensed","Roboto Condensed",sans-serif-condensed,sans-serif}#app.fly #skip{display:block}
 .goal{background:var(--grain),radial-gradient(120% 160% at 15% 0,#1d6170,#0c323c 70%);box-shadow:inset 0 -1px #0006,0 3px 10px #0c2a3140}
@@ -104,7 +105,7 @@ nav button[aria-current=page]{background:var(--grain),linear-gradient(#fff,#e6ee
 /* tablette et téléphone couchés : la base à gauche, les commandes à droite */
 @media(orientation:landscape) and (min-width:600px){
 #app{max-width:none;display:grid;grid-template-columns:minmax(0,1.25fr) minmax(340px,1fr);grid-template-rows:auto minmax(0,1fr) auto auto;grid-template-areas:"scene toast" "scene main" "scene coach" "bar nav"}
-#app.home #scene,#scene{grid-area:scene;min-height:0;height:100%}#toast{grid-area:toast}main{grid-area:main}#coach{grid-area:coach}nav{grid-area:nav}
+#app.home #scene,#scene{grid-area:scene;min-height:0;height:100%}#news{grid-area:toast}main{grid-area:main}#coach{grid-area:coach}nav{grid-area:nav}
 #bar,#app.home #bar{grid-area:bar;margin:0;height:auto;min-height:58px;background:var(--ink)}#speed{background:#1c434d}#cam,#live{display:block}#app:not(.home) #cam{display:none}
 #app.fly{display:block}#app.fly #scene{height:100%}
 #dlg{justify-content:center;align-items:center}#dlg>div{max-width:620px;border-radius:16px}
@@ -124,7 +125,7 @@ nav button[aria-current=page]{background:var(--grain),linear-gradient(#fff,#e6ee
     <div id="speed" role="group" aria-label="Vitesse du temps">
       <button data-a="speed" data-v="0" aria-label="Pause">II</button><button data-a="speed" data-v="1">x1</button><button data-a="speed" data-v="3">x3</button></div>
   </div>
-  <button id="toast" data-a="news" aria-label="Ouvrir le journal"><div role="status"></div><b>Journal</b></button>
+  <div id="news"><button id="todo" data-a="todo"></button><button id="toast" data-a="news" aria-label="Ouvrir le journal"><div role="status"></div><b><span>Journal</span></b></button></div>
   <main id="main"></main>
   <div id="coach" role="status" hidden></div>
   <nav id="nav"></nav>
