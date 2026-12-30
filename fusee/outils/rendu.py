@@ -145,7 +145,7 @@ def stage(view, scale, at=(0, 0, 0), w=384, h=None, ground=False, spp=72):
         x = D.objects.new('l', l); s.collection.objects.link(x); v = (right * dir[0] + up * dir[1] + back * dir[2]).normalized(); x.location = at + v * scale * 2.2; x.rotation_euler = (-v).to_track_quat('-Z', 'Y').to_euler()
     lamp((-.75, .62, .5), 5.2 if not ground else 4.4, 1.2, (1, .94, .85) if not ground else (1, .82, .62) if ground == 1 else (1, .93, .85)); lamp((.8, -.55, .25), 1.1, 20, (.35, .68, 1) if ground != 1 else (1, .6, .4)); lamp((.55, .5, -.7), 2.6, 6, (.75, .88, 1))
     lamp((-.3, .55, 1), 9 * scale * scale, scale * 1.5, (1, 1, 1), 'AREA')
-    r = s.render; r.resolution_x = w; r.resolution_y = h or w; r.image_settings.file_format = 'PNG'; r.image_settings.color_mode = 'RGBA'
+    r = s.render; r.resolution_percentage = int(os.environ.get('TAILLE', 100)); r.resolution_x = w; r.resolution_y = h or w; r.image_settings.file_format = 'PNG'; r.image_settings.color_mode = 'RGBA'
 def shoot(path): bpy.context.scene.render.filepath = path; bpy.ops.render.render(write_still=True)
 def mask(path, tags):  # calque des zones peintes : rouge = couleur de l'entreprise, vert = accent
     s = bpy.context.scene

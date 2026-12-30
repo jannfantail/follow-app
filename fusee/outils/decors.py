@@ -45,6 +45,25 @@ def plateforme():
 @model(view=(0, 8), scale=2.0, ground=2, w=460, h=160)
 def barge():
     v = [(-.95, .16), (-.8, -.12), (.78, -.12), (.95, .16)]; F = [(x, y, z) for y in (-.3, .3) for x, z in v]; obj('coque', F, [(0, 1, 2, 3), (7, 6, 5, 4), (0, 3, 7, 4), (1, 5, 6, 2), (0, 4, 5, 1), (3, 2, 6, 7)], 'fonce', None, False); box(1.92, .62, .03, 'accent', (0, 0, .15), .004); box(1.86, .56, .03, 'beton', (0, 0, .175), .004); box(.24, .3, .2, 'coque:blanc:3:3', (.74, 0, .28), .02); box(.2, .02, .06, 'lum:chaud:6', (.74, -.155, .32), .005)
+ROUTE = dict(view=(0, 7), ground=2, w=300, h=150)
+def roues(xs, r=.1, z=-.17): [(cyl(r, .5, 'pneu', (x, 0, z), 'y'), cyl(r * .55, .52, 'gris', (x, 0, z), 'y')) for x in xs]
+@model(scale=1.5, **ROUTE)
+def camion():  # camion-citerne, roule vers la droite
+    cyl(.17, .82, 'coque:blanc:8:4', (-.18, 0, .1), 'x', .06); box(.84, .03, .04, 'accent', (-.18, -.17, .1), .004); box(1.3, .3, .05, 'fonce', (0, 0, -.1), .01); box(.3, .34, .36, 'coque:blanc:2:2', (.44, 0, .1), .05); box(.12, .02, .14, 'verre', (.5, -.172, .17), .02); box(.03, .1, .04, 'lum:chaud:12', (.6, -.1, -.03), .005); [torus(.172, .008, 'gris', (x, 0, .1), 'x') for x in (-.42, -.18, .06)]; roues((-.5, -.3, .42))
+@model(scale=1.5, **ROUTE)
+def navette():  # navette des astronautes
+    box(1.15, .4, .4, 'coque:blanc:6:3', (0, 0, .08), .09); box(1.16, .41, .05, 'accent', (0, 0, -.05), .01); [box(.17, .02, .15, 'lum:chaud:3', (-.4 + i * .22, -.196, .15), .02) for i in range(4)]; box(.1, .02, .2, 'verre', (.5, -.19, .14), .02); box(.03, .1, .04, 'lum:chaud:12', (.58, -.1, -.03), .005); roues((-.36, .36), .11, -.15); box(.3, .2, .05, 'gris', (-.2, 0, .3), .01)
+@model(view=(0, 5), scale=2.9, at=(0, 0, 1.33), ground=2, w=480)
+def grue():  # grue du quai, flèche vers la droite
+    box(.34, .4, .12, 'beton', (0, 0, .06), .01); truss((0, 0, .1), (0, 0, 2.2), .15, .014, 'accent:1:1', 15, (0, 1, 0)); box(.22, .24, .2, 'coque:blanc:2:2', (.02, 0, 2.2), .02); box(.14, .02, .1, 'lum:chaud:3', (.06, -.13, 2.22), .01)
+    truss((-.55, 0, 2.36), (1.2, 0, 2.36), .11, .011, 'accent:1:1', 16, (0, 0, 1)); box(.24, .2, .2, 'beton', (-.46, 0, 2.26), .01); rod((0, 0, 2.3), (0, 0, 2.62), .02, 'accent'); rod((0, 0, 2.62), (1.0, 0, 2.4), .007, 'gris'); rod((0, 0, 2.62), (-.5, 0, 2.4), .007, 'gris'); ball(.025, 'lum:rouge:12', (0, 0, 2.64))
+@model(view=(0, 7), scale=2.0, at=(0, 0, .14), ground=2, w=360, h=170)
+def bateau():  # visiteurs venus voir les tirs
+    v = [(-.8, .1), (-.66, -.14), (.62, -.14), (.92, .14)]; F = [(x, y, z) for y in (-.22, .22) for x, z in v]; obj('coque', F, [(0, 1, 2, 3), (7, 6, 5, 4), (0, 3, 7, 4), (1, 5, 6, 2), (0, 4, 5, 1), (3, 2, 6, 7)], 'blanc', None, False); box(1.5, .43, .03, 'accent', (0, 0, .03), .004); box(.9, .34, .18, 'coque:blanc:8:1', (-.1, 0, .2), .03); [box(.09, .02, .08, 'lum:chaud:3', (-.44 + i * .14, -.172, .21), .01) for i in range(6)]; box(.5, .3, .03, 'fonce', (-.1, 0, .31), .005); box(.2, .24, .13, 'coque:blanc:2:1', (.2, 0, .37), .02); rod((-.3, 0, .3), (-.3, 0, .56), .008, 'gris')
+@model(view=(-30, 16), scale=1.75)
+def plein():  # vaisseau-citerne
+    cyl(.24, .86, 'coque:blanc:10:6', (0, 0, 0), 'x', .08); ring(.243, .05, 'accent', .2); ring(.243, .05, 'accent', -.2); [ball(.17, 'or:14', (x, y, z)) for x in (-.2, .2) for y, z in ((-.26, -.12), (-.1, .3))]; cyl(.1, .16, 'fonce', (-.5, 0, 0), 'x', r2=.15); port((.46, 0, 0), (1, 0, 0), .13, .1)
+    for e in (-1, 1): rod((-.1, 0, 0), (-.1, 0, e * .5), .02, 'gris'); box(.62, .02, .26, 'solaire:8:3', (-.1, 0, e * .58), .004)
 if __name__ == '__main__':
     out, *names = sys.argv[1:]; os.makedirs(out, exist_ok=True)
     if names == ['--paquet']:

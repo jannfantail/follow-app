@@ -9,6 +9,13 @@ const ORBITS = {
   jup:  { n: 'Jupiter', k: .06 },
   sat:  { n: 'Saturne', k: .04 },
 };
+const DEPOT = 3; // pleins au plus dans le dépôt en orbite
+const FAULTS = [ // incidents du compte à rebours : malus si l'on tente quand même
+  { n: 'Fuite de carburant', d: 'Une vanne laisse passer du carburant au pied de la fusée.', p: .14 },
+  { n: 'Moteur trop chaud', d: 'Un moteur chauffe plus que prévu pendant la mise sous pression.', p: .12 },
+  { n: 'Capteur muet', d: 'Un capteur de pression ne répond plus. La panne est peut-être dans le capteur lui-même.', p: .06 },
+  { n: 'Vent en altitude', d: 'Un ballon-sonde signale des rafales à 12 km.', p: .09 },
+];
 const FAR = ['lune', 'mars', 'aster', 'jup', 'sat']; // destinations dont la première arrivée revient au joueur
 // --- fusée dessinée par le joueur : t = charge, c = prix ---
 const PLANS = {
@@ -51,6 +58,7 @@ const SATS = {
   verger:   { n: 'Module serre', t: 8, o: 'leo', cost: 40, days: 14, rev: 0, kind: 'mod', max: 2, tech: 'station', d: 'Des légumes frais : la station consomme moins de vivres.' },
   quai:     { n: 'Quai d’amarrage', t: 7, o: 'leo', cost: 35, days: 12, rev: 0, kind: 'mod', max: 2, tech: 'station', d: 'Deux places de plus pour vos astronautes.' },
   arche:    { n: 'Section de l’arche', t: 200, o: 'leo', cost: 700, days: 45, rev: 0, kind: 'arche', max: 4, tech: 'etoile', d: 'Quatre sections forment un vaisseau pour une autre étoile. Il faut la Léviathan.' },
+  plein:    { n: 'Vaisseau-citerne', t: 60, o: 'leo', cost: 18, days: 7, rev: 0, kind: 'plein', tech: 'ravit', d: 'Remplit votre dépôt en orbite. Un plein donne +40 % de charge vers la Lune, Mars et au-delà.' },
   // au-delà de Mars
   mineur:   { n: 'Foreuse d’astéroïde', t: 10, o: 'aster', cost: 160, days: 30, rev: 0, ore: .7, life: 1200, tech: 'aster', d: 'Rapporte des minerais rares, à vendre au bon moment.' },
   sonde:    { n: 'Sonde Jupiter', t: 14, o: 'jup', cost: 260, days: 40, rev: 6, sci: 5, life: 1800, tech: 'jup', d: 'Survole la planète géante et ses lunes glacées.' },
@@ -73,6 +81,7 @@ const TECHS = {
   lune:    { n: 'Alunissage', c: 230, r: ['lourd', 'science'], d: 'Débloque le module lunaire.' },
   condor:  { n: 'Fusée Condor', c: 300, r: ['metha', 'rapide'], d: 'Débloque une fusée géante de 110 t.' },
   navire:  { n: 'Retour du vaisseau', c: 160, r: ['condor'], d: 'Le vaisseau Condor rentre d’orbite et la tour l’attrape. La fusée entière revole.' },
+  ravit:   { n: 'Ravitaillement en orbite', c: 260, r: ['navire'], d: 'Débloque le vaisseau-citerne : +40 % de charge vers la Lune, Mars et au-delà.' },
   mars:    { n: 'Habitat pressurisé', c: 480, r: ['condor', 'lune'], d: 'Débloque l’habitat martien.' },
   equipage:{ n: 'Vols habités', c: 70, r: ['faucon', 'avio'], d: 'Débloque les astronautes et la capsule habitée.' },
   station: { n: 'Station spatiale', c: 120, r: ['equipage', 'recup'], d: 'Débloque les modules de station et le ravitailleur.' },
@@ -89,6 +98,7 @@ const BUILD = {
   usine: { n: 'Lignes d’assemblage', v: [1, 2, 3, 4], c: [18, 60, 140], u: 'chantiers à la fois' },
   labo:  { n: 'Laboratoire', v: [.15, .4, .9, 1.8, 3.5], c: [12, 35, 90, 200], u: 'recherche par jour' },
   pas:   { n: 'Pas de tir', v: [6, 4, 2, 1], c: [15, 40, 90], u: 'jours entre deux tirs' },
+  pas2:  { n: 'Deuxième pas de tir', v: [0, 1], c: [160], u: 'pas de tir en plus', tech: 'lourd' },
   raffk: { n: 'Raffinerie de kérosène', v: [2, 7, 16, 32, 60], c: [8, 22, 55, 120], u: 't par jour' },
   cuvek: { n: 'Cuves de kérosène', v: [60, 180, 450, 1000, 2500], c: [6, 18, 45, 100], u: 't stockées' },
   raffm: { n: 'Usine de méthane', v: [8, 20, 40, 80], c: [30, 70, 140], u: 't par jour', tech: 'metha' },
@@ -314,7 +324,7 @@ const G = {
   fresh(mode = 'normal') {
     return { v: 1, mode, design: { ...DESIGN, n: 'Aigle' }, site: 'cap', sites: { cap: 1 }, sos: null, ach: {}, tuto: 0, ore: 0, rov: { n: 0, at: 0, cave: {}, ice: 0, best: {} }, exo: { a: 0, L: [], scan: 0, go: null }, staff: [], staffc: [], own: {}, bid: null, story: { k: '', next: 0, done: {} }, daily: null, seen: { moineau: 1 }, up: {}, su: {}, cine: 'long', day: 1, money: MODES[mode].cash, debt: 0, loans: {}, asks: {}, pat: {}, finds: [], deals: [],
       parts: { moteur: 0, coque: 0, elec: 0, panneau: 0 }, shop: { moteur: 0, coque: 0, elec: 0, panneau: 0 }, auto: {}, bot: { keep: 10, on: {}, log: [] }, crew: [], cand: [], miss: [], tour: 2, sta: { m: {}, sup: 0 }, col: { dome: 0, serre: 0, energie: 0, usinem: 0, pop: 0 }, riv: null, ev: null, pref: { trip: 'tour', hand: false, mus: true, fx: true, voix: true }, brand: { n: 'Cap Orbite', skin: 0, acc: 0, logo: 0 }, gv: 2, sci: 0, rep: 50, fuel: { k: 25, m: 0 }, on: { k: true, m: true },
-      lvl: { usine: 0, labo: 0, pas: 0, raffk: 0, cuvek: 0, raffm: 0, cuvem: 0, visite: 0 }, tech: {}, id: 10,
+      padb: 0, depot: 0, lvl: { usine: 0, labo: 0, pas: 0, pas2: 0, raffk: 0, cuvek: 0, raffm: 0, cuvem: 0, visite: 0 }, tech: {}, id: 10,
       lines: [{ k: 's', id: 'meteo', left: 3, tot: 6 }], rockets: [{ u: 1, id: 'moineau', fl: 0 }], fix: [], sats: {}, orbit: [],
       offers: [], jobs: [], goal: 0, wx: 'calme', pad: 0, load: { u: 1, sats: {}, ins: false },
       st: { launch: 0, ok: 0, recov: 0, contracts: 0, fly: {}, sat: {} } };
@@ -323,7 +333,9 @@ const G = {
   val(b) { return BUILD[b].v[this.s.lvl[b]]; },
   mode() { return MODES[this.s.mode] || MODES.normal; },
   spot() { return SITES[this.s.site] || SITES.cap; },
-  reach(id, o) { return this.cap(id) * ORBITS[o].k * (o === 'leo' ? 1 : (ROCKETS[id].far || 1) * this.spot().far); }, // charge vers une destination
+  reach(id, o) { return this.cap(id) * ORBITS[o].k * (o === 'leo' ? 1 : (ROCKETS[id].far || 1) * this.spot().far * (this.tanked(o) ? 1.4 : 1)); }, // charge vers une destination
+  thirsty(o) { return this.tanked(o.orb) && o.mass > this.reach(o.r.id, o.orb) / 1.4 + 1e-9; }, // la charge demande un plein en orbite
+  tanked(o) { return FAR.includes(o) && this.s.depot > 0; }, // un plein attend en orbite
   pay(c) { if (this.s.money < c) return false; this.s.money -= c; return true; },
 
   // --- production ---
@@ -429,15 +441,20 @@ const G = {
         else if (x.kind === 'crew' && s.pref.trip === 'sos') { if (!s.sos) e.push('Aucun appel à l’aide en ce moment'); team = free.slice(0, 1); }
         else { if (x.kind === 'crew' && s.tour < 1) e.push('Aucun touriste n’attend pour l’instant'); team = free.slice(0, need); }
       }
+      if (x.kind === 'plein' && s.depot + n > DEPOT) e.push(`Dépôt en orbite : ${DEPOT} pleins au maximum`);
       if (x.max && this.placed(f) + n > x.max) e.push(`${x.n} : ${x.max} au maximum`);
       if ((x.kind === 'cargo' || (x.kind === 'mod' && f !== 'coeur')) && !m.coeur && !s.load.sats.coeur) e.push('Lancez d’abord le module central de la station');
       if (x.kind === 'colon' && !s.st.sat.mars) e.push('Installez d’abord un habitat sur Mars');
     }
     const value = list.reduce((a, [f, n]) => a + SATS[f].cost * n, 0) + R.cost, ins = Math.round(value * 1.2) / 10;
     if (s.load.ins && s.money < ins) e.push('Pas assez d’argent pour l’assurance');
-    const p = Math.max(.05, Math.min(.985, R.rel + this.mode().ok + this.lv(r.id, 'rel') * UPS.rel.v + (s.tech.avio ? .05 : 0) + (s.tech.moteurs ? .06 : 0) + Math.max(0, ...team.map(a => (a.r === 'pilote' ? a.lv * .01 : 0) + (talent(a) === 'calme' ? .02 : 0))) + this.skill('propu') + Math.min(.1, (s.st.fly[r.id] || 0) * .012) - (s.wx === 'vent' ? .08 : 0)));
+    const p = Math.max(.05, Math.min(.985, R.rel + this.mode().ok + this.lv(r.id, 'rel') * UPS.rel.v + (s.tech.avio ? .05 : 0) + (s.tech.moteurs ? .06 : 0) + Math.max(0, ...team.map(a => (a.r === 'pilote' ? a.lv * .01 : 0) + (talent(a) === 'calme' ? .02 : 0))) - (this.malus || 0) + this.skill('propu') + Math.min(.1, (s.st.fly[r.id] || 0) * .012) - (s.wx === 'vent' ? .08 : 0)));
     return { ok: !e.length, e, r, R, cap, mass, orb, list, p, ins, value, team };
   },
+  // --- incidents du compte à rebours ---
+  dice: Math.random,
+  fault(q) { return this.off || this.s.st.launch < 4 || this.dice() >= q ? null : FAULTS[Math.floor(this.dice() * FAULTS.length) % FAULTS.length]; },
+  repair(id) { return Math.round((1 + ROCKETS[id].cost * .05) * 10) / 10; },
   // Tire au sort l'issue ; rien n'est modifié avant land().
   roll() {
     const s = this.s, p = this.plan(); if (!p.ok) return null;
@@ -450,7 +467,8 @@ const G = {
   land(o) {
     const s = this.s, out = [], R = o.R;
     if (s.load.ins) s.money -= o.ins;
-    s.fuel[R.fuel] -= R.t; s.pad = this.val('pas'); s.st.launch++;
+    s.fuel[R.fuel] -= R.t; if (s.lvl.pas2 && !s.padb) s.padb = this.val('pas'); else s.pad = this.val('pas'); s.st.launch++;
+    if (o.win && this.thirsty(o)) { s.depot--; out.push('Plein pris au dépôt en orbite'); }
     s.rockets = s.rockets.filter(r => r !== o.r);
     const first = !s.st.fly[o.r.id]; if (first) (s.st.first = s.st.first || {})[o.r.id] = s.day; if (o.win) (s.st.good = s.st.good || {})[o.r.id] = (s.st.good && s.st.good[o.r.id] || 0) + 1;
     s.st.fly[o.r.id] = (s.st.fly[o.r.id] || 0) + 1;
@@ -511,7 +529,7 @@ const G = {
   sciDay() { return this.val('labo') + this.s.orbit.reduce((a, o) => a + this.sciOf(o.f), 0) + this.staSci(); },
   tick() {
     const s = this.s; s.day++;
-    const net = this.net(); s.money += this.off ? Math.max(0, net) : net; s.sci += this.sciDay(); if (s.pad > 0) s.pad--;
+    const net = this.net(); s.money += this.off ? Math.max(0, net) : net; s.sci += this.sciDay(); if (s.pad > 0) s.pad--; if (s.padb > 0) s.padb--; if (s.lvl.pas2 && s.pad > 0 && !s.padb) { s.padb = s.pad; s.pad = 0; }
     for (const f in FUEL) if (s.on[f] && this.has(FUEL[f])) {
       const q = Math.min(this.val(FUEL[f].raff), this.val(FUEL[f].cuve) - s.fuel[f], Math.max(0, s.money) / FUEL[f].make);
       if (q > 0) { s.fuel[f] += q; s.money -= q * FUEL[f].make; }
@@ -614,12 +632,12 @@ Object.assign(G, {
   carrier(f) { return Object.keys(ROCKETS).filter(r => this.lifts(r, f)).sort((a, b) => ROCKETS[a].cost - ROCKETS[b].cost)[0]; },
   calls(f) { // missions régulières demandées par les règles
     const s = this.s, on = s.bot.on; if (!this.has(SATS[f])) return false;
-    return f === 'cargo' ? !!on.supply && !!s.sta.m.coeur && s.sta.sup < 45 : !!on.tour && s.tour >= 2 && this.free().length > 0;
+    return f === 'plein' ? !!on.own && s.depot < DEPOT : f === 'cargo' ? !!on.supply && !!s.sta.m.coeur && s.sta.sup < 45 : !!on.tour && s.tour >= 2 && this.free().length > 0;
   },
   demands() { // charges prêtes que les règles veulent lancer, par priorité
     const s = this.s, on = s.bot.on, due = this.due(), L = [], h = f => s.sats[f] || 0;
     if (on.fly) for (const j of [...s.jobs].sort((a, b) => a.left - b.left)) if (h(j.f) && !L.some(d => d.f === j.f)) L.push({ f: j.f, n: Math.min(h(j.f), due[j.f]), left: j.left });
-    for (const f of ['cargo', 'capsule']) if (h(f) && this.calls(f)) L.push({ f, n: 1 });
+    for (const f of ['cargo', 'capsule', 'plein']) if (h(f) && this.calls(f)) L.push({ f, n: 1 });
     // les premiers pas sur la Lune et sur Mars restent au joueur ; les satellites promis à un client restent en stock
     if (on.own) for (const f in s.sats) { const n = h(f) - (on.fly ? 0 : due[f] || 0), x = SATS[f]; if (n > 0 && !x.kind && (s.st.sat[f] || !FAR.includes(x.o))) { const d = L.find(d => d.f === f); if (d) d.n = n; else L.push({ f, n }); } }
     return L;
@@ -634,7 +652,8 @@ Object.assign(G, {
       const lack = R.t - s.fuel[R.fuel]; if (lack > 0) { const c = lack * FUEL[R.fuel].buy; if (!s.bot.on.fuel || !this.can(c) || !this.buyFuel(R.fuel, lack + 1e-6)) { why = `Attend ${Math.ceil(lack)} t de ${R.fuel === 'k' ? 'kérosène' : 'méthane'}`; continue; } this.note(`Livraison express, ${fmt(c)}`); }
       const sats = {}; let room = cap; for (const e of SATS[d.f].kind ? [d] : [d, ...D.filter(e => e !== d && !SATS[e.f].kind && SATS[e.f].o === SATS[d.f].o)]) { const n = Math.min(e.n, Math.floor(room / SATS[e.f].t + 1e-9)); if (n > 0) { sats[e.f] = n; room -= n * SATS[e.f].t; } }
       s.load = { u: r.u, sats, ins: false }; s.pref.trip = 'tour'; if (s.bot.on.ins && this.can(this.plan().ins)) s.load.ins = true;
-      const o = this.roll(); let out; if (o) { const had = s.money; out = this.land(o); if (this.onfly && !this.off) this.onfly(o, s.money - had); } else why = this.plan().e[0]; s.pref.trip = trip; s.load = { u: s.rockets.some(x => x.u === mine.u) ? mine.u : s.rockets[0] ? s.rockets[0].u : 0, sats: {}, ins: mine.ins };
+      const bad = this.fault(.05); if (bad) s.pad = 2; const o = bad ? null : this.roll(); let out; if (o) { const had = s.money; out = this.land(o); if (this.onfly && !this.off) this.onfly(o, s.money - had); } else why = bad ? `Tir reporté de 2 jours : ${bad.n.toLowerCase()}` : this.plan().e[0]; s.pref.trip = trip; s.load = { u: s.rockets.some(x => x.u === mine.u) ? mine.u : s.rockets[0] ? s.rockets[0].u : 0, sats: {}, ins: mine.ins };
+      if (bad) { this.note(why); return why; }
       if (o) { const m = o.win ? `Tir automatique réussi. ${out[0]}` : `Tir automatique raté : ${R.n} perdue`; this.note(m); this.say(m); return ''; }
     }
     return why;
@@ -701,6 +720,7 @@ Object.assign(G, {
     const s = this.s, x = SATS[f], out = [];
     if (x.kind === 'arche') { s.exo.a++; out.push(s.exo.a > 3 ? 'L’arche est complète : choisissez son étoile dans Orbite > Étoiles' : `Arche : ${s.exo.a} sections sur 4`); }
     if (x.kind === 'mod') { s.sta.m[f] = (s.sta.m[f] || 0) + 1; this.grid(); if (f === 'coeur') s.sta.sup = 90; out.push(`${x.n} amarré à la station`); }
+    if (x.kind === 'plein') { s.depot = Math.min(DEPOT, s.depot + 1); out.push(`Dépôt en orbite : ${s.depot} plein${s.depot > 1 ? 's' : ''} sur ${DEPOT}`); }
     if (x.kind === 'cargo') { s.sta.sup = Math.min(270, s.sta.sup + 90); out.push(`Station ravitaillée : ${Math.floor(s.sta.sup)} jours de vivres`); }
     if (x.kind === 'crew') {
       const sta = s.pref.trip === 'sta';
@@ -913,4 +933,4 @@ Object.assign(G, {
   },
 });
 function fmt(x) { const a = Math.abs(x); return x.toLocaleString('fr-FR', { minimumFractionDigits: 0, maximumFractionDigits: a >= 100 ? 0 : a < 1 ? 2 : 1 }) + ' M$'; }
-if (typeof module !== 'undefined') module.exports = { STORIES, DAILY, LANDS, DOMAINS, TALENTS, CORE, MODS, SW, SH, mor, FAR, PLANS, MODES, SITES, SOS, ACHS, BOT, KEEP, PARTS, COL, EVENTS, CONST, UPS, LOANS, G, SATS, ROCKETS, TECHS, BUILD, GOALS, FUEL, ORBITS };
+if (typeof module !== 'undefined') module.exports = { FAULTS, DEPOT, STORIES, DAILY, LANDS, DOMAINS, TALENTS, CORE, MODS, SW, SH, mor, FAR, PLANS, MODES, SITES, SOS, ACHS, BOT, KEEP, PARTS, COL, EVENTS, CONST, UPS, LOANS, G, SATS, ROCKETS, TECHS, BUILD, GOALS, FUEL, ORBITS };

@@ -1,6 +1,9 @@
 package ch.caporbite.jeu;
 
 import android.app.Activity;
+import android.content.Intent;
+import android.content.ClipboardManager;
+import android.content.ClipData;
 import android.content.ContentResolver;
 import android.content.ContentValues;
 import android.net.Uri;
@@ -33,11 +36,15 @@ public class MainActivity extends Activity {
     private static long lastGone = -60000;
     private TextToSpeech voice;
     private volatile boolean canSpeak;
+    private volatile String received = "";
+    private ClipboardManager clip;
 
     @Override
     protected void onCreate(Bundle state) {
         super.onCreate(state);
         updater = new Updater(this);
+        clip = getSystemService(ClipboardManager.class);
+        if (state == null) receive(getIntent());
         web = new WebView(this);
         web.setBackgroundColor(0xFF0F3B46);
         WebSettings s = web.getSettings();
@@ -70,6 +77,29 @@ public class MainActivity extends Activity {
             if (v != null && canSpeak) v.speak(text, TextToSpeech.QUEUE_FLUSH, null, "jeu");
         }
 
+        /** Envoie la partie vers un autre appareil : Quick Share, e-mail, messagerie. */
+        @JavascriptInterface
+        public void share(String text) {
+            Intent i = new Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_SUBJECT, "Ma partie Cap Orbite").putExtra(Intent.EXTRA_TEXT, text);
+            runOnUiThread(() -> startActivity(Intent.createChooser(i, "Envoyer ma partie")));
+        }
+
+        /** Texte copié, lu seulement quand le joueur touche « Coller ». */
+        @JavascriptInterface
+        public String paste() {
+            ClipData d = clip == null ? null : clip.getPrimaryClip();
+            CharSequence x = d == null || d.getItemCount() == 0 ? null : d.getItemAt(0).coerceToText(getApplicationContext());
+            return x == null ? "" : x.toString();
+        }
+
+        /** Partie reçue par le menu Partager d'Android, une seule fois. */
+        @JavascriptInterface
+        public String received() {
+            String x = received;
+            received = "";
+            return x;
+        }
+
         /** Range une photo (JPEG en base64) dans la galerie ; sans autorisation à demander depuis Android 10. */
         @JavascriptInterface
         public boolean photo(String jpeg) {
@@ -97,6 +127,20 @@ public class MainActivity extends Activity {
         public void ask() {
             if (Build.VERSION.SDK_INT >= 33) runOnUiThread(() -> requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"}, 1));
         }
+    }
+
+    /** Une partie envoyée depuis un autre appareil ; le jeu demande confirmation avant de la charger. */
+    private void receive(Intent i) {
+        if (i == null || !Intent.ACTION_SEND.equals(i.getAction())) return;
+        String text = i.getStringExtra(Intent.EXTRA_TEXT);
+        if (text != null && text.length() < 2_000_000) received = text;
+    }
+
+    @Override
+    protected void onNewIntent(Intent i) {
+        super.onNewIntent(i);
+        receive(i);
+        if (web != null) web.evaluateJavascript("window.capOrbite && capOrbite.receive && capOrbite.receive()", null);
     }
 
     private final class Page extends WebViewClient {

@@ -7,6 +7,8 @@ def size(k):  # plus grand côté, en pixels
     if k.startswith('nef'): return 640
     if k.startswith('tour') and k in ('tour', 'tourc'): return 900
     if k == 'poutre': return 420
+    d = dict(hall=620, hallf=620, grue=620, barge=440, salle=480, plateforme=480, porteur=240, bateau=300, camion=240, navette=240, usine=300, usine1=300, plein=360)  # décors de la base vivante
+    if k in d: return d[k]
     if k.startswith('astro'): return 200
     if k.startswith('tete') or k in ('champ', 'roue', 'arbre', 'arbrev', 'moteur', 'coque', 'elec', 'panneau'): return 150
     if k == 'solaire_ar': return 560

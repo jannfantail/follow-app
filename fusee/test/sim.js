@@ -2,6 +2,7 @@
 // Usage : node fusee/test/sim.js
 const assert = require('assert');
 const { STORIES, DAILY, LANDS, DOMAINS, TALENTS, CORE, MODS, SW, SH, mor, FAR, PLANS, MODES, SITES, SOS, ACHS, BOT, KEEP, PARTS, COL, EVENTS, LOANS, G, SATS, ROCKETS, TECHS, BUILD, GOALS, FUEL, ORBITS } = require('../web/game.js');
+G.dice = () => 1; // pas d'incident au hasard dans les essais
 function rng(a) { return () => { a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
 const MARS = GOALS.findIndex(g => g.n.includes('habitat sur Mars')), NET = GOALS.findIndex(g => g.n.includes('lots internet'));
 const ORDER = ['obs', 'faucon', 'avio', 'recup', 'equipage', 'station', 'nav', 'telecom', 'internet', 'science', 'moteurs', 'lourd', 'rapide', 'longue', 'lune', 'metha', 'condor', 'mars'];
@@ -160,4 +161,11 @@ let won = 0, saved = 0;
 for (let i = 1; i <= 20; i++) { const w = play(i, 6000); if (G.s.st.sat.mars) won++; console.log('partie', i, 'jours des objectifs :', w.join(' '), '| argent', Math.round(G.s.money)); }
 assert(won >= 18, `seulement ${won}/20 parties arrivent sur Mars`);
 const c = JSON.parse(JSON.stringify(G.s)); assert(G.load(c)); assert(!G.load({ v: 2 })); assert(!G.load(null));
+// 3.0 : deuxième pas de tir, dépôt en orbite, incidents du compte à rebours
+{ G.rnd = () => .3; const s = G.s = G.fresh(); for (const x in TECHS) s.tech[x] = 1; s.money = 1e5; s.lvl.pas2 = 1; s.lvl.cuvek = 4; s.lvl.cuvem = 3; s.fuel = { k: 5000, m: 9000 }; s.st.launch = 9; s.pref.trip = 'tour';
+  const go = (id, sats) => { const u = s.id++; s.rockets.push({ u, id, fl: 0 }); for (const f in sats) s.sats[f] = (s.sats[f] || 0) + sats[f]; s.load = { u, sats, ins: false }; s.wx = 'calme'; const o = G.roll(); assert(o, G.plan().e.join()); return G.land(o); };
+  go('faucon', { meteo: 1 }); assert(s.pad === 0 && s.padb > 0); go('faucon', { meteo: 1 }); assert(s.pad > 0 && s.padb > 0); assert(G.plan().e.some(x => /révision/.test(x)));
+  for (let i = 0; i < 3; i++) { s.pad = 0; go('condor', { plein: 1 }); } assert.strictEqual(s.depot, 3); s.pad = 0; go('condor', { mars: 1 }); assert.strictEqual(s.depot, 3); // charge légère : le plein est gardé
+  const q = ['lune', 'mars', 'mineur'].map(f => [f, Math.floor(G.reach('condor', SATS[f].o) / SATS[f].t)]).find(([f, n]) => n * SATS[f].t > G.reach('condor', SATS[f].o) / 1.4 + .01); assert(q); s.pad = 0; go('condor', { [q[0]]: q[1] }); assert.strictEqual(s.depot, 2); assert(G.reach('condor', 'leo') === G.cap('condor'));
+  G.dice = () => 0; assert(G.fault(.1)); s.st.launch = 2; assert(!G.fault(.1)); s.st.launch = 9; s.jobs = []; s.sats = { meteo: 1 }; s.load.sats = {}; s.rockets = [{ u: 9001, id: 'faucon', fl: 0 }]; s.bot.on = { own: true }; s.pad = 0; s.wx = 'calme'; const n = s.st.launch, msg = G.autoFly(); assert(/reporté/.test(msg), String(msg)); assert( s.st.launch === n && s.rockets.length === 1 && s.sats.meteo === 1 && s.pad === 2); G.dice = () => 1; }
 console.log(`Sauvetages : ${saved}`); console.log(`OK : ${won}/20 parties arrivent sur Mars`);
