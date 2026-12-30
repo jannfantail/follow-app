@@ -634,7 +634,7 @@ Object.assign(G, {
       const lack = R.t - s.fuel[R.fuel]; if (lack > 0) { const c = lack * FUEL[R.fuel].buy; if (!s.bot.on.fuel || !this.can(c) || !this.buyFuel(R.fuel, lack + 1e-6)) { why = `Attend ${Math.ceil(lack)} t de ${R.fuel === 'k' ? 'kérosène' : 'méthane'}`; continue; } this.note(`Livraison express, ${fmt(c)}`); }
       const sats = {}; let room = cap; for (const e of SATS[d.f].kind ? [d] : [d, ...D.filter(e => e !== d && !SATS[e.f].kind && SATS[e.f].o === SATS[d.f].o)]) { const n = Math.min(e.n, Math.floor(room / SATS[e.f].t + 1e-9)); if (n > 0) { sats[e.f] = n; room -= n * SATS[e.f].t; } }
       s.load = { u: r.u, sats, ins: false }; s.pref.trip = 'tour'; if (s.bot.on.ins && this.can(this.plan().ins)) s.load.ins = true;
-      const o = this.roll(); let out; if (o) out = this.land(o); else why = this.plan().e[0]; s.pref.trip = trip; s.load = { u: s.rockets.some(x => x.u === mine.u) ? mine.u : s.rockets[0] ? s.rockets[0].u : 0, sats: {}, ins: mine.ins };
+      const o = this.roll(); let out; if (o) { const had = s.money; out = this.land(o); if (this.onfly && !this.off) this.onfly(o, s.money - had); } else why = this.plan().e[0]; s.pref.trip = trip; s.load = { u: s.rockets.some(x => x.u === mine.u) ? mine.u : s.rockets[0] ? s.rockets[0].u : 0, sats: {}, ins: mine.ins };
       if (o) { const m = o.win ? `Tir automatique réussi. ${out[0]}` : `Tir automatique raté : ${R.n} perdue`; this.note(m); this.say(m); return ''; }
     }
     return why;

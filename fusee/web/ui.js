@@ -159,7 +159,7 @@ const PAGES = {
       + row('', 'Sauvegarde', 'Un code pour garder votre partie ou la passer sur un autre téléphone.', btn('save', '', 'Copier ou charger', 0, 'alt'))
       + `<h2>Votre entreprise</h2><div class="r">${rocketArt('faucon')}<div><h3>${esc(bd.n)}</h3><div class="p">Le nom et les couleurs apparaissent sur vos fusées, dans la base et les cinématiques.</div></div><div>${btn('name', '', 'Renommer', 0, 'alt')}</div></div>` + row('', 'Fuselage', '', sw('skin', SKINS, 'Couleur du fuselage')) + row('', 'Couleur vive', '', sw('acc', ACCS, 'Couleur vive')) + row('', 'Emblème', '', sw('logo', LOGOS, 'Emblème'))
       + `<h2>Difficulté</h2><div class="seg">${Object.entries(MODES).map(([i, x]) => `<button class="b ${G.s.mode === i ? '' : 'alt'}" data-a="mode" data-v="${i}" aria-pressed="${G.s.mode === i}">${x.n}</button>`).join('')}</div><p class="p">${G.mode().d} Hors ligne : ${G.mode().away} jours au plus, un jour toutes les ${AWAY_MIN} minutes.</p>`
-      + '<h2>Réglages</h2>' + (droid ? row('', 'Rappels sur le téléphone', 'Fusée prête, équipage de retour, contrat urgent. Jamais entre 21 h et 8 h.', `<button class="b ${G.s.pref.notif ? '' : 'alt'}" data-a="notif" aria-pressed="${!!G.s.pref.notif}">${G.s.pref.notif ? 'Activés' : 'Activer'}</button>`) : '') + row('', 'Visite guidée', 'Les premiers pas, étape par étape', btn('tour', '', 'Revoir', 0, 'alt')) + row('', 'Cinématiques', G.s.cine === 'court' ? 'Courtes' : 'Longues', btn('cine', '', 'Changer', 0, 'alt')) + [['mus', 'Musique', 'Une ambiance pour chaque lieu et chaque cinématique'], ['fx', 'Sons', 'Moteurs, boutons et explosions'], ['voix', 'Voix du compte à rebours', 'Selon la voix installée sur votre téléphone']].map(([k, n, d]) => row('', n, d, `<button class="b ${G.s.pref[k] ? '' : 'alt'}" data-a="snd" data-v="${k}" aria-pressed="${!!G.s.pref[k]}">${G.s.pref[k] ? 'Activé' : 'Coupé'}</button>`)).join('') + row('', 'Intro', 'La cinématique d’ouverture', btn('intro', '', 'Revoir', 0, 'alt'))
+      + '<h2>Réglages</h2>' + (droid ? row('', 'Rappels sur le téléphone', 'Fusée prête, équipage de retour, contrat urgent. Jamais entre 21 h et 8 h.', `<button class="b ${G.s.pref.notif ? '' : 'alt'}" data-a="notif" aria-pressed="${!!G.s.pref.notif}">${G.s.pref.notif ? 'Activés' : 'Activer'}</button>`) : '') + row('', 'Visite guidée', 'Les premiers pas, étape par étape', btn('tour', '', 'Revoir', 0, 'alt')) + row('', 'Cinématiques', G.s.cine === 'court' ? 'Courtes, en plein écran' : G.s.cine === 'base' ? 'Sur la base : la fusée part de l’accueil' : 'Longues, en plein écran', btn('cine', '', 'Changer', 0, 'alt')) + [['mus', 'Musique', 'Une ambiance pour chaque lieu et chaque cinématique'], ['fx', 'Sons', 'Moteurs, boutons et explosions'], ['voix', 'Voix du compte à rebours', 'Selon la voix installée sur votre téléphone']].map(([k, n, d]) => row('', n, d, `<button class="b ${G.s.pref[k] ? '' : 'alt'}" data-a="snd" data-v="${k}" aria-pressed="${!!G.s.pref[k]}">${G.s.pref[k] ? 'Activé' : 'Coupé'}</button>`)).join('') + row('', 'Intro', 'La cinématique d’ouverture', btn('intro', '', 'Revoir', 0, 'alt'))
       + `<p class="p" style="margin-top:12px">Cap Orbite ${meta('version')}</p>`;
   },
   argent() {
@@ -296,7 +296,7 @@ function render() {
     const p = document.querySelector('.pick'); if (p) p.scrollLeft = sx;
     if (k && !document.contains(f)) { const e = document.querySelector(`#app [data-a="${k[0]}"]${k[1] !== undefined ? `[data-v="${CSS.escape(k[1])}"]` : ''}`); if (e) e.focus({ preventScroll: true }); }
   }
-  coach(); for (const b of $('speed').children) b.setAttribute('aria-pressed', +b.dataset.v === speed);
+  $('app').classList.toggle('home', tab === 'base'); $('cam').setAttribute('aria-pressed', !!s.pref.cam); coach(); for (const b of $('speed').children) b.setAttribute('aria-pressed', +b.dataset.v === speed);
 }
 // messages : une ligne sous la scène, jamais par-dessus la page ; tout se relit dans le journal
 const news = []; let unread = 0, calmTo = 0, lineT = 0;
@@ -384,7 +384,7 @@ const ACT = {
   tour() { G.s.tuto = 0; tab = 'base'; bsub = 'jeu'; $('main').scrollTop = 0; }, skipt() { G.s.tuto = -1; }, notif() { const p = G.s.pref; p.notif = !p.notif; if (p.notif) try { droid.ask(); } catch (e) { /* ancienne app */ } },
   borrow: () => G.borrow(), repay: () => G.repay(), rescue: () => G.rescue(),
   rk(v) { G.s.load.u = +v; }, more(v) { const l = G.s.load.sats; l[v] = Math.min(G.s.sats[v], (l[v] || 0) + 1); }, less(v) { const l = G.s.load.sats; l[v] = Math.max(0, (l[v] || 0) - 1); },
-  ins() { G.s.load.ins = !G.s.load.ins; }, go: launch, intro, cine() { G.s.cine = G.s.cine === 'court' ? 'long' : 'court'; }, snd(k) { const p = G.s.pref; p[k] = !p[k]; if (k === 'mus') amb(p.mus); if (k === 'voix' && p.voix) speak('Trois, deux, un, décollage'); }, close() { $('dlg').hidden = true; },
+  ins() { G.s.load.ins = !G.s.load.ins; }, go: launch, intro, cine() { G.s.cine = { long: 'court', court: 'base' }[G.s.cine] || 'long'; }, cam() { G.s.pref.cam = !G.s.pref.cam; }, snd(k) { const p = G.s.pref; p[k] = !p[k]; if (k === 'mus') amb(p.mus); if (k === 'voix' && p.voix) speak('Trois, deux, un, décollage'); }, close() { $('dlg').hidden = true; },
   ask0() { dialog(`<h2>Recommencer à zéro ?</h2><p>Vos fusées, satellites et recherches repartent du début. La partie du jour ${G.s.day} reste gardée dans Options tant que vous n’en recommencez pas une autre. Choisissez la difficulté :</p>${Object.entries(MODES).map(([i, x]) => row('', x.n, x.d, btn('wipe', i, 'Commencer', 0, i === 'normal' ? 'hot' : 'alt'))).join('')}<p style="margin-top:14px">${btn('close', '', 'Continuer ma partie', 0, 'big')}</p>`); },
   wipe(v) { keep(); $('dlg').hidden = true; G.s = G.fresh(MODES[v] ? v : 'normal'); news.length = unread = 0; bsub = 'jeu'; tab = 'base'; $('main').scrollTop = 0; store(); toast('Nouvelle partie'); intro(); },
   swap() { const o = before(); if (!o) return; keep(); if (G.load(o)) { G.s.at = Date.now(); bsub = 'jeu'; $('main').scrollTop = 0; store(); toast(`Retour au jour ${G.s.day}`); } },
@@ -398,6 +398,7 @@ for (const e of ['pointerup', 'pointercancel']) addEventListener(e, () => { down
 $('app').addEventListener('click', e => {
   if (flight && (pho || e.target.closest('#snap'))) { const b = e.target.closest('[data-p]'); if (b) SHOOT[b.dataset.p](b.dataset.v); else if (!pho) SHOOT.open(); return; }
   if (flight) { if (e.target.closest('#skip')) endCine(); else if (flight.st > .5 && !flight.shots[flight.i].play) nextShot(); return; }
+  if (e.target === cv && tab === 'base') { const t = base.hit(ptr.x, ptr.y); if (t) { tick(); ACT.tab(t); render(); } return; }
   const b = e.target.closest('[data-a]'); if (!b || b.disabled) return;
   tick(); ACT[b.dataset.a](b.dataset.v); G.goals(); if (!flight) { render(); store(); }
 });
@@ -1013,13 +1014,144 @@ function cine(dt) {
   const bar = H * .075 * ease(f.t / .7); c.fillStyle = '#02080b'; c.fillRect(0, 0, W, bar); c.fillRect(0, H - bar, W, bar);
   if (t >= s.d) nextShot();
 }
-function launch() { const o = G.roll(); if (!o) return; if (o.win && ['lune', 'mars', 'jup', 'sat'].includes(o.orb)) TEX.planet(o.orb); play({ o, id: o.r.id, boom: 2.4 + Math.random() * 1.6, make: launchShots, done: () => landed(o) }); }
+function launch() { if (base.hold) return; const o = G.roll(); if (!o) return; if (G.s.cine === 'base' && !(o.R.re && G.s.tech.recup && G.s.pref.hand) && !(G.s.pref.trip === 'sos' && G.s.sos && SATS[o.list[0][0]].kind === 'crew')) { tab = 'base'; $('main').scrollTop = 0; return base.launch(o); } if (o.win && ['lune', 'mars', 'jup', 'sat'].includes(o.orb)) TEX.planet(o.orb); play({ o, id: o.r.id, boom: 2.4 + Math.random() * 1.6, make: launchShots, done: () => landed(o) }); }
 function landed(o) {
   const out = G.land(o); G.goals(); render(); store();
   dialog(`<h2>${o.win ? (o.dock !== undefined ? 'Sauvetage réussi' : o.list[0][0] === 'arche' ? 'L’arche grandit' : o.orb === 'aster' ? 'Forage lancé' : o.orb === 'jup' ? 'Jupiter est atteinte' : o.orb === 'sat' ? 'Saturne est atteinte' : o.team.length && o.orb === 'leo' ? 'Équipage en orbite' : o.orb === 'mars' ? 'Mars est habitée' : o.orb === 'lune' ? 'Alunissage réussi' : 'Mise en orbite réussie') : 'La fusée a explosé'}</h2><ul>${out.map(x => `<li>${esc(x)}</li>`).join('')}</ul>${btn('close', '', 'Continuer', 0, 'big')}`);
 }
 function intro() { play({ make: introShots, done() { G.s.seen.intro = 1; render(); store(); } }); }
-function draw() { if (W && G.s && !flight) { look(); scene(null); } }
+function draw(dt = 0) { if (W && G.s && !flight) base.draw(dt); }
+/* ---------- base vivante : l'accueil montre la vraie partie, de l'usine à la récupération ---------- */
+const base = (() => {
+  const K = 150, WH = 640, G0 = 528, X0 = -230, XW = 860, X = { hall: 60, tank: 122, pad: 174, tow: 206, coast: 252, cat: 312, ctow: 350 }, BY = G0 + 78, PY = G0 - 9;
+  const cam = { x: 200, y: 400, z: 1 }, pad = { id: '', p: 1 }, sg = (t, a, b) => Math.max(0, Math.min(1, (t - a) / (b - a)));
+  const GONE = 7, TOUCH = 6.5, SLOT = 12.5; // départ hors de l'écran ; contact et durée d'un passage à la tour
+  let U = 1, bg = null, key = '', clock = 0, wait = null, act = [], pops = [], rum = 0, own = null, text = '';
+  const B = { hold: null };
+  B.push = (o, gain) => { wait = { o, id: o.r.id, gain }; }; // les tirs trop rapprochés : seul le dernier est montré, le journal les garde tous
+  B.launch = o => { B.hold = wait = { o, id: o.r.id, gain: 0, s: G.s }; };
+  const top = id => PY - K * SHAPES[id][1] / 166, hatch = id => top(id) + K * SHAPES[id][1] / 166 * .2, wide = id => K * WIDE[id];
+  const load = f => 3.2 + (f.n - 1) * .5;
+  function free(from) { let t = from; for (const f of [...act].sort((a, b) => a.t0 - b.t0)) for (const r of [f.b, f.v].sort((a, b) => a - b)) if (r && t < r + SLOT && r < t + SLOT) t = r + SLOT; for (const f of act) for (const r of [f.b, f.v]) if (r && t < r + SLOT && r < t + SLOT) return free(t + .5); return t; }
+  function step(dt) {
+    const s = G.s; if (own !== s) { own = s; act = []; pops = []; wait = B.hold = null; pad.id = ''; }
+    const rate = B.hold ? 1 : !speed || !$('dlg').hidden ? 0 : speed > 1 ? 1.5 : 1; dt *= rate; clock += dt;
+    act = act.filter(f => clock < Math.max(f.t1 + 9, f.b ? f.b + SLOT : 0, f.v ? f.v + SLOT : 0));
+    const busy = act.find(f => clock < f.t1 + 4.5), last = Math.max(0, ...act.flatMap(f => [f.b || 0, f.v || 0]));
+    const next = s.rockets.find(r => r.u === s.load.u), id = busy ? '' : wait ? wait.id : next ? next.id : '';
+    if (!busy) {
+      if (!pad.id && id) { pad.id = id; pad.p = pad.seen ? 0 : 1; } pad.seen = 1;
+      if (pad.id !== id) { if (id || pad.p < 1) { pad.p -= dt / 2; if (pad.p <= 0) { pad.id = id; pad.p = 0; } } else pad.id = ''; } else if (pad.id) pad.p = Math.min(1, pad.p + dt / 3.4);
+      if (wait && pad.id === wait.id && pad.p >= 1 && (B.hold || (last < clock + 40 && s.wx !== 'orage'))) {
+        const f = wait, o = f.o; wait = null; f.sats = o.list.flatMap(([k, n]) => Array(n).fill(k === 'rover' ? 'roverv' : k)).slice(0, 8); f.n = f.sats.length; f.t0 = clock; f.t1 = clock + load(f) + 3; f.boom = o.win ? 0 : 3; f.steel = steely(f.id);
+        if (o.win && o.R.re && s.tech.recup) f.b = free(f.t1 + 13); if (f.b) act.push(f); if (o.home) f.v = free(f.t1 + 36); if (!f.b) act.push(f); pad.id = ''; pad.p = 0;
+      }
+    }
+    if (B.hold && act.includes(B.hold)) { // tir du joueur suivi depuis l'accueil
+      const f = B.hold, t = clock - f.t1; for (let i = 0; i < 3; i++) if (t >= i - 3 && t - dt < i - 3) { tone(i > 1 ? 1040 : 780, .16); speak(['Trois', 'Deux', 'Un'][i]); } if (t >= 0 && t - dt < 0) speak('Décollage');
+      if (t > (f.boom ? f.boom + 2.4 : GONE)) { B.hold = null; const m = s.money; if (f.s === s) { landed(f.o); if (s.money > m) pops.push({ x: 200, y: 300, m: '+' + fmt(s.money - m), t: 0 }); } }
+    }
+    for (const f of act) { const at = x => x && clock >= x && clock - dt < x, loud = tab === 'base'; if (f.gain > 0 && at(f.t1 + 10)) pops.push({ x: 200, y: 300, m: '+' + fmt(f.gain), t: 0 }); if (loud && f.boom && at(f.t1 + f.boom)) bang(f.s ? 1 : .3); for (const [r, ok] of [[f.b, f.o.back], [f.v, f.o.ship]]) if (r && at(r + TOUCH)) { if (loud) bang(ok ? .1 : .3); pops.push({ x: X.cat, y: G0 - 100, m: ok ? 'Récupéré' : 'Perdu', bad: !ok, t: 0 }); } }
+    let v = 0; if (rate && tab === 'base') for (const f of act) { const t = clock - f.t1; if (t > -1 && t < GONE && !(f.boom && t > f.boom)) v = Math.max(v, (f.s ? .6 : .16) * (1 - sg(t, 3, GONE))); for (const r of [f.b, f.v]) if (r) { const q = clock - r; if (q > 3 && q < TOUCH) v = Math.max(v, .12 * sg(q, 3, 4)); } }
+    if (v !== rum) rumbleTo(rum = v); return dt;
+  }
+  const sil = (part, id, x, y, rot = 0, piv = 0) => { c.save(); c.translate(x, y - piv); c.rotate(rot); rocket(id, part, 0, piv, K); c.restore(); };
+  function backdrop() { // tout ce qui ne bouge pas, dessiné une fois par site et par taille d'écran
+    const z = Math.min(3, W / 400 * D * 1.15), k = [z.toFixed(2), G.s.site].join(); if (k === key) return; key = k; const L = TEX.LAND[G.s.site] || TEX.LAND.cap; bg = document.createElement('canvas'); bg.width = XW * z; bg.height = WH * z; const g = bg.getContext('2d'); g.scale(z, z); g.translate(-X0, 0);
+    const l = (y, h, ...q) => { const r = g.createLinearGradient(0, y, 0, y + h); q.forEach((k, i) => r.addColorStop(i / (q.length - 1), k)); return r; }, R = X0 + XW, yG = G0;
+    g.fillStyle = l(60, yG - 60, '#041820', '#0b2f3e', '#174a5c', '#7d6674', '#e88f6c', '#ffd49a'); g.fillRect(X0, 0, XW, WH); for (let i = 0; i < 260; i++) { g.globalAlpha = .3 + TEX.hash(i, 3) * .6; g.fillStyle = '#fff'; const r = .4 + TEX.hash(i, 4) * .7; g.fillRect(X0 + TEX.hash(i, 1) * XW, TEX.hash(i, 2) * yG * .62, r, r); } g.globalAlpha = 1;
+    g.globalCompositeOperation = 'lighter'; const sx = 270, sy = yG - 26, r = g.createRadialGradient(sx, sy, 0, sx, sy, 170); r.addColorStop(0, 'rgba(255,190,110,.55)'); r.addColorStop(1, 'rgba(255,170,96,0)'); g.fillStyle = r; g.fillRect(X0, 200, XW, 440); g.globalCompositeOperation = 'source-over'; g.fillStyle = '#fff3d0'; g.beginPath(); g.arc(sx, sy, 17, 0, 7); g.fill();
+    L.r.forEach(([h, f, a, b], i) => { h *= .75; const y = x => yG + 7 - h * (.2 + .95 * TEX.fbm(x / 400 * 4 * f + i * 31 + 40, i * 9, 5)) * (i ? sg(-x, -290, -225) : 1); g.fillStyle = l(yG - h, h, a, b); g.beginPath(); g.moveTo(X0, yG + 24); for (let x = X0; x <= R; x += 2) g.lineTo(x, y(x)); g.lineTo(R, yG + 24); g.fill(); });
+    const sea = yG + 14; g.fillStyle = l(sea - 4, 60, '#d98f73', '#3d7f8c', '#124a5a'); g.fillRect(X.coast - 40, sea - 4, 500, WH); g.fillStyle = l(sea + 14, WH - sea, 'rgba(10,60,76,.2)', '#06222c'); g.fillRect(X.coast - 40, sea + 14, 500, WH);
+    g.beginPath(); g.moveTo(X0, yG); g.lineTo(X.coast - 8, yG); g.quadraticCurveTo(X.coast + 4, yG + 4, X.coast + 2, yG + 18); for (let y = yG + 18; y < WH + 8; y += 7) g.lineTo(X.coast + (y - yG) * .09 + (TEX.hash(y | 0, 8) - .5) * 5, y); g.lineTo(X0, WH + 8); g.closePath(); g.save(); g.fillStyle = l(yG, WH - yG, ...L.g); g.fill(); g.clip();
+    for (let i = 0; i < 8; i++) { g.strokeStyle = `rgba(10,8,8,${.22 - i * .015})`; g.lineWidth = 1.4; g.beginPath(); for (let x = X0; x < 290; x += 5) g.lineTo(x, yG + 14 + i * 15 + TEX.fbm(x / 60 + 9, i * 3) * 10); g.stroke(); } for (let i = 0; i < 180; i++) { g.fillStyle = i % 3 ? 'rgba(20,10,10,.3)' : 'rgba(255,220,190,.13)'; g.beginPath(); g.ellipse(X0 + TEX.hash(i, 21) * 520, yG + 8 + TEX.hash(i, 22) * (WH - yG), 1 + TEX.hash(i, 23) * 3, .8 + TEX.hash(i, 24) * 1.6, i, 0, 7); g.fill(); }
+    g.fillStyle = l(yG, 7, 'rgba(255,214,170,.45)', 'rgba(255,214,170,0)'); g.fillRect(X0, yG, 500, 7);
+    const by = BY; g.fillStyle = '#0d1a20'; g.beginPath(); g.roundRect(148, by - 26, X.tow - 136, 36, 5); g.roundRect(X.tow - 11, yG - 1, 22, by - yG + 10, 3); g.fill(); g.fillStyle = l(by - 26, 34, '#33464d', '#16262c'); g.beginPath(); g.roundRect(150, by - 24, X.tow - 141, 32, 4); g.roundRect(X.tow - 9, yG - 1, 18, by - yG + 8, 2); g.fill();
+    g.fillStyle = '#ffe2ac'; for (let x = 160; x < X.tow - 14; x += 14) g.fillRect(x, by - 23, 6, 1.4); g.strokeStyle = '#7d8f94'; g.lineWidth = .8; for (const e of [-7, 7]) { g.beginPath(); g.moveTo(X.tow + e, yG); g.lineTo(X.tow + e, by + 6); g.stroke(); }
+    for (const [x, col, q] of [[X.tank - 8, '#d5361c', 0], [X.tank + 12, '#1d8496', 5]]) { g.lineCap = 'round'; for (const [w, k] of [[4.2, '#101a1e'], [2.6, col]]) { g.strokeStyle = k; g.lineWidth = w; g.beginPath(); g.moveTo(x, yG - 2); g.lineTo(x, yG + 9 + q); g.lineTo(X.pad + 5 - q * 2, yG + 9 + q); g.lineTo(X.pad + 5 - q * 2, yG - 4); g.stroke(); } }
+    g.restore(); for (const [k, x, z] of [['usine', -70, 60], ['usine', -122, 52], ['usine', -186, 66]]) if (img[k].complete) g.drawImage(img[k], x - z / 2, yG + 1 - z * .9, z, z);
+    g.save(); g.scale(1 / z, 1 / z); g.globalAlpha = .7; g.translate(X0 * z, 0); g.fillStyle = g.createPattern(TEX.grain, 'repeat'); g.fillRect(0, 0, bg.width, bg.height); g.restore();
+  }
+  function crate(k, p, id) { // un satellite : atelier, tapis, ascenseur, passerelle, soute
+    const y1 = hatch(id) + 14, L = [[36, BY], [X.tow, BY], [X.tow, y1], [X.pad + 4, y1]], l = [170, BY - y1, 28]; let d = p * (l[0] + l[1] + l[2]), j = 0; while (j < 2 && d > l[j]) d -= l[j++];
+    const q = Math.min(1, d / l[j]), x = mid(L[j][0], L[j + 1][0], q), y = mid(L[j][1], L[j + 1][1], q), z = 21 * (j === 2 ? 1 - q * .75 : 1); if (j) { c.fillStyle = ACCENT(); c.fillRect(x - 8, y, 16, 1.6); } else { c.fillStyle = '#e8efee'; c.fillRect(x - 7, y - 1.5, 14, 2); } pic(k, x - z / 2, y - z * .82, z, z); return [x, y];
+  }
+  function label(x, y, a, b, p = 0, col = '#ff9a5c') {
+    if ((y - cam.y) * U * cam.z + H / 2 < 74) return; c.save(); c.translate(x, y); const z = Math.max(1, 1 / U); c.scale(z, z); c.font = '700 12px "Barlow Condensed","Roboto Condensed",sans-serif-condensed,sans-serif'; const w = Math.max(46, c.measureText(a + (b ? '  ' + b : '')).width + 12); c.fillStyle = 'rgba(8,30,38,.8)'; c.beginPath(); c.roundRect(-w / 2, -12, w, p ? 22 : 18, 4); c.fill(); c.fillStyle = '#d6e6e6'; c.textAlign = b ? 'left' : 'center'; c.fillText(a, b ? -w / 2 + 6 : 0, 1); if (b) { c.textAlign = 'right'; c.fillStyle = '#fff'; c.fillText(b, w / 2 - 6, 1); }
+    if (p) { c.fillStyle = 'rgba(255,255,255,.22)'; c.fillRect(-w / 2 + 6, 5, w - 12, 2); c.fillStyle = col; c.fillRect(-w / 2 + 6, 5, (w - 12) * Math.min(1, p), 2); } c.restore();
+  }
+  const rise = t => { const a = Math.max(0, t - .4); return { x: X.pad + Math.max(0, a - 1.5) ** 2 * 1.5, y: PY - 7 * a * a - 1.3 * a ** 3, r: ease((a - 1.5) / 4) * .16 }; };
+  const puff = (i, x, y, z, a) => { if (a > 0) { c.globalAlpha = a; c.drawImage(TEX.puffs[i % 4], x - z / 2, y - z / 2, z, z); } };
+  const burst = (x, y, e, k) => { c.save(); c.translate(x, y); c.scale(.5, .5); const w = W, h = H; W = H = 0; blast(0, 0, e, k); W = w; H = h; c.restore(); };
+  function climb(f, t) { // la fusée monte, sort par le haut de l'écran et ne laisse que sa traînée
+    if (t < 9) smoke(X.pad, G0 + 1, 30 + Math.min(3, t) * 16, 20, t * 1.2, Math.max(0, 1 - t / 8)); const end = f.boom || GONE;
+    if (!calm.matches) for (let i = 1, a = .3; i < 46; i++) { for (let j = 0; j < 3; j++) a -= (7 * a * a + 1.3 * a ** 3 - i * 9) / (14 * a + 3.9 * a * a); const b = a + .4, e = t - b; if (e < 0 || b > end) break; const q = rise(b), z = 13 + e * 8; puff(i, q.x + Math.sin(i * 3) * 2 + e * 1.5, q.y + 4, z, .5 * (1 - e / 5)); } c.globalAlpha = 1;
+    const a = rise(f.boom ? Math.min(t, f.boom) : t); if (f.boom && t > f.boom) return burst(a.x, a.y - K * .45, t - f.boom, 150); if (t > GONE + 1) return;
+    c.save(); c.translate(a.x, a.y - K * .4); c.rotate(a.r); flame(0, K * .4, wide(f.id), 34 + t * 6); c.restore(); sil('full', f.id, a.x, a.y, a.r, K * .4);
+  }
+  const deck = () => G0 + 20 + (calm.matches ? 0 : Math.sin(time * 1.4) * .6);
+  function catcher2(q) { const L = X.ctow - 8 - (X.cat - 12), low = q.low * 32; return (front) => { const off = (front ? 6 : -6) * (1 - q.shut); c.save(); c.translate(X.cat - 12, q.y + off + low); c.globalAlpha = front ? 1 : .8; pic('poutre', 0, front ? -1 : -5, L, front ? 8 : 6); if (front) { c.fillStyle = ACCENT(); c.fillRect(-1, 0, 3, 5); } c.restore(); }; }
+  function home(f, q, ship) { // retour d'un étage : il descend du ciel, puis la barge l'emmène
+    const good = ship ? f.o.ship : f.o.back, p = sg(q, 0, TOUCH), dk = deck(), on = q < TOUCH, legs = !f.steel && !ship, off = ease((q - 9.6) / 2.6) * 340, come = legs ? ease(q / 4) : ease((q - 6.4) / 1.8), bx = X.cat - 2 + (1 - come) * 330 + (good || legs ? off : 0);
+    const e = 1 - (1 - p) ** 1.9, near = ease((q - TOUCH + 1.7) / 1.5), arms = legs ? null : catcher2({ shut: ease((q - TOUCH + 1) / .9) * (good ? 1 - ease((q - 9.3) / .4) : .5), y: ship ? G0 - 20 - K * .42 : G0 - 20 - K * .455, low: good ? ease((q - 8.4) / 1) * (1 - ease((q - 10.4) / 1)) : 0 });
+    if (arms) arms(false); if (legs || good) pic('barge', bx - 62, dk - 30, 124, 124 * 160 / 460); const floor = legs ? dk - 7 : G0 - 20;
+    if (!on && !good) burst(X.cat, floor - K * .2, q - TOUCH, 130);
+    else if (ship) { const flip = ease((p - .56) / .24), low = ease((q - 8.4) / 1), y = on ? mid(-60, floor, e) : mid(floor, dk - 6, low), cy = y - K * .21, x = X.cat + (1 - p) * 34 + (good ? off : 0) - (on ? Math.sin(p * 9) * 2 * (1 - flip) : 0), hot = 1 - sg(q, 1.6, 3.4); if (near > 0) smoke(X.cat, G0 - 6, 26 * near, 12, time, on ? .8 : Math.max(0, .8 - (q - TOUCH) * .8)); c.save(); c.translate(x, cy); c.rotate(1.45 * (1 - flip) + (good || p < .8 ? 0 : (p - .8) * 1.5)); if (hot > 0) add(() => glow(0, 8, 50, '255,120,70', .8 * hot)); if (on && p > .54) flame(0, K * .205, wide(f.id) * .7, 24); rocket(f.id, 'up', 0, K * .759, K); c.restore(); }
+    else {
+      const two = legs && twin(f.id), L = two ? [-20, 16] : [0]; L.forEach((u, i) => { const w = Math.max(0, q - i * .35), pp = sg(w, 0, TOUCH), ee = 1 - (1 - pp) ** 1.9, fly = w < TOUCH, low = f.steel ? ease((q - 8.4) / 1) : 0, y = fly ? mid(-60, floor, ee) : mid(floor, dk - 6, low), x = X.cat + u - (1 - pp) ** 2 * (60 - i * 90) + (good ? off : 0);
+        if (near > 0) smoke(X.cat + u, floor + 5, 26 * near, 10, time + i, fly ? .8 : Math.max(0, .8 - (q - TOUCH) * .8)); booster(f.id, x, y, K, (i ? .12 : -.12) * (1 - pp) + (good ? 0 : ease((pp - .7) / .3) * .3), legs ? ease((pp - .78) / .16) : 0, fly && pp > .5 ? (near > 0 ? .17 : .12) : 0); });
+    }
+    if (arms) arms(true);
+  }
+  B.hit = (x, y) => { const u = (x - W / 2) / (U * cam.z) + cam.x, v = (y - H / 2) / (U * cam.z) + cam.y; return v > G0 + 14 && u < 230 ? 'usine' : u < 104 && v > G0 - 200 ? 'usine' : u < 146 && v > G0 - 44 ? 'fuel' : u < 236 && v > G0 - 170 ? 'tir' : v < G0 - 165 ? 'orbite' : ''; };
+  B.draw = real => {
+    const s = G.s, dt = step(real), home0 = tab === 'base', storm = s.wx === 'orage', still = calm.matches; U = Math.min(W / 400, H / (home0 ? 400 : 290)); TEX.site = s.site; backdrop();
+    let focus = home0 ? [200, WH, 1] : { usine: [104, G0 - 8, 1.25], fuel: [140, G0 - 34, 1.6], tir: [190, G0 - 62, 1.3], orbite: [200, 330, 1] }[tab] || [200, WH, 1], say = '', watch = null;
+    const f0 = act.find(f => clock < f.t1), up = act.filter(f => clock >= f.t1 && clock < f.t1 + 9), back = act.flatMap(f => [[f, f.b, false], [f, f.v, true]]).filter(([, r]) => r && clock >= r && clock < r + SLOT), away = act.find(f => clock > f.t1 + GONE - 1 && ((f.b && clock < f.b) || (f.v && clock < f.v)));
+    if (back[0]) { const [f, r, ship] = back[0], q = clock - r, ok = ship ? f.o.ship : f.o.back, w = ship ? 'vaisseau' : f.steel ? 'booster' : 'premier étage'; say = q < TOUCH ? (ship ? 'Le vaisseau revient' : f.steel ? 'Le booster revient' : 'Le premier étage revient') : ok ? `${w[0].toUpperCase() + w.slice(1)} récupéré, départ en révision` : `${w[0].toUpperCase() + w.slice(1)} perdu`; if (q > 1.2 && q < 9) watch = [X.cat, G0 - 74 - Math.max(0, 1 - q / 4) * 90, 1.6]; }
+    else if (away) say = away.b && clock < away.b ? 'Mission en cours' : 'Le vaisseau est en orbite'; if (up[0]) { const f = up[0], t = clock - f.t1; if (f.boom && t > f.boom) say = 'La fusée a explosé'; else if (t < GONE) { say = t < 2 ? 'Décollage' : 'En route vers l’orbite'; const a = rise(t); if (t < 5) watch = [a.x, a.y - 50, 1.6]; } }
+    let done = 0; if (f0) { const t = clock - f0.t0, l = load(f0); done = f0.sats.filter((_, i) => t > i * .5 + 2.9).length; if (t < l) { watch = t < 1.6 ? [110, BY - 30, 1.7] : [X.pad + 8, hatch(f0.id) + 50, 1.7]; say = SATS[f0.o.list[0][0]].kind ? `Chargement : ${SATS[f0.o.list[0][0]].n}` : `Chargement : ${done} satellite${done > 1 ? 's' : ''} sur ${f0.n}`; } else { watch = [X.pad + 8, G0 - 70, 1.6]; say = `Décollage dans ${Math.max(1, Math.ceil(f0.t1 - clock))}`; } }
+    else if (!say) say = pad.id && pad.p < 1 ? (wait || pad.p > 0 ? 'Transfert vers le pas de tir' : '') : storm ? 'Orage sur la base' : s.pad > 0 ? `Pas de tir en révision, ${s.pad} j` : pad.id ? `${ROCKETS[pad.id].n} sur le pas de tir` : 'Le pas de tir attend une fusée';
+    if (home0 && s.pref.cam && watch) focus = watch; if (text !== say) $('live').textContent = text = say;
+    const kz = real ? 1 - Math.exp(-real * 3.2) : 1; cam.z += (focus[2] - cam.z) * kz; cam.x += (focus[0] - cam.x) * kz; cam.y += (focus[1] - cam.y) * kz; const hx = W / 2 / (U * cam.z), hy = H / 2 / (U * cam.z); cam.x = Math.max(X0 + hx, Math.min(X0 + XW - hx, cam.x)); cam.y = Math.max(hy, Math.min(WH - hy, cam.y));
+    const Z = D * U * cam.z, left = cam.x - hx, right = cam.x + hx, high = cam.y - hy; c.setTransform(Z, 0, 0, Z, D * W / 2 - cam.x * Z, D * H / 2 - cam.y * Z); c.globalAlpha = 1; c.drawImage(bg, X0, 0, XW, WH);
+    for (let i = 0; i < 7; i++) { c.globalAlpha = storm ? .95 : .5; const x = X0 - 150 + ((i * 173 + (still ? 0 : time * (2 + i % 3) * (s.wx === 'vent' ? 4 : 1))) % (XW + 150)); c.drawImage(TEX.clouds[i % 3], x, G0 - 330 + (i * 67 % 230), storm ? 210 : 150, storm ? 70 : 46); } c.globalAlpha = 1;
+    // au-dessus : la station et les satellites en service
+    const arc = p => [mid(left - 30, right + 30, p), (tab === 'orbite' ? high + 118 : Math.max(high + 92, 250)) - Math.sin(p * Math.PI) * 18]; if (s.sta.m.coeur) { const [x, y] = arc(still ? .4 : (time * .006 + .3) % 1); drawStation(x, y, 13, s.sta.m, -.08); }
+    const sky = s.orbit.filter(o => !FAR.includes(SATS[o.f].o)).slice(-12); sky.forEach((o, i) => { const [x, y] = arc((i / sky.length + (still ? 0 : time * .005)) % 1), z = 13; pic(o.f, x - z / 2, y - z / 2 + (i % 3 - 1) * 9, z, z); });
+    // mer, plateforme et tour de capture une fois débloquées
+    const steel = !!(s.tech.recup && (s.tech.condor || s.tech.titan)), sea = G0 + 26; if (steel) pic('plateforme', X.cat + 12 - 77, G0 - 96, 154, 154);
+    const E = Math.max(400, right + 3); c.fillStyle = 'rgba(14,74,90,.55)'; c.beginPath(); c.moveTo(X.coast + 6, WH); c.lineTo(X.coast + 2, sea); for (let x = X.coast; x <= E; x += 3) c.lineTo(x, sea + (still ? 0 : Math.sin(x * .16 + time * 1.6) * 1.3 + Math.sin(x * .07 - time) * 1.2)); c.lineTo(E, WH); c.fill();
+    c.lineWidth = .8; for (let i = 0; i < 5; i++) { c.strokeStyle = `rgba(190,235,240,${.32 - i * .05})`; c.beginPath(); for (let x = X.coast + 6 + i * 2; x <= E; x += 3) c.lineTo(x, sea + i * 15 + Math.sin(x * .13 + (still ? 0 : time * (1.5 - i * .2)) + i * 2) * 1.6); c.stroke(); }
+    if (steel) { const h = K * 1.24; pic('tourc', X.ctow - K * .18, G0 - 6 - h * .982, K * .36, h); if (!back.length) { const a = catcher2({ shut: 0, y: G0 - 20 - K * .455, low: 0 }); a(false); a(true); } }
+    // usine : le vrai chantier, puis les fusées en révision ou en réserve
+    const hz = K / .77, hq = G0 + 2 - hz * .966, line = s.lines.find(l => l.k === 'r'), fly = id => act.some(f => f.id === id && clock < Math.max(f.t1, f.b ? f.b + SLOT : 0, f.v ? f.v + SLOT : 0)), fix = s.fix.find(x => !fly(x.id)), spare = s.rockets.find(r => r.u !== s.load.u), roll = pad.id && pad.p < 1, day = speed && !B.hold ? Math.min(1, acc / DAY) : 0, prog = line ? Math.min(1, (line.tot - line.left + day) / line.tot) : 0;
+    pic('hall', X.hall - hz / 2, hq, hz, hz); const arcs = (h, n) => { if (!still && speed) add(() => { const y = PY + 4 - h; for (let i = 0; i < 9; i++) { const q = (time * 2.2 + i * .37) % 1; c.fillStyle = `rgba(255,${190 + i % 3 * 20},120,${1 - q})`; c.fillRect(X.hall + (i % 2 ? n : -n) + Math.cos(i * 2.1) * q * 9, y + q * q * 14 - q * 5, 1.1, 1.1); } const f = TEX.hash(time * 14 | 0, 4) > .4 ? .9 : .3; glow(X.hall - n, y, 10, '190,225,255', f); glow(X.hall + n, y, 10, '255,220,170', 1.2 - f); }); };
+    if (!roll) { if (line) { const h = K * SHAPES[line.id][1] / 166 * prog, y = PY + 4; c.globalAlpha = .16; rocket(line.id, 'full', X.hall, y, K); c.globalAlpha = 1; c.save(); c.beginPath(); c.rect(X.hall - 45, y - h, 90, h + 8); c.clip(); rocket(line.id, 'full', X.hall, y, K); c.restore(); arcs(h, wide(line.id)); } else if (fix) { rocket(fix.id, 'full', X.hall, PY + 4, K); arcs(20 + (time * 6 % 90), wide(fix.id)); } else if (spare) rocket(spare.id, 'full', X.hall, PY + 4, K); }
+    const px = mid(X.hall, X.pad, ease(pad.p)); if (roll && pad.p < .4) { pic('porteur', px - 24, G0 - 13, 48, 17); rocket(pad.id, 'full', px, PY, K); } pic('hallf', X.hall - hz / 2, hq, hz, hz);
+    // cuves : le vrai niveau
+    for (const [k, x, z0, a, b] of [['k', X.tank - 8, 30, '#ff8a66', '#d5361c'], ['m', X.tank + 13, 28, '#7fe0ee', '#1d8496']]) { if (!G.has(FUEL[k])) continue; const z = z0 + s.lvl[FUEL[k].cuve] * 3, p = Math.min(1, s.fuel[k] / G.val(FUEL[k].cuve)), h = z * .4; pic('cuve' + k, x - z / 2, G0 - z * .92, z, z); c.fillStyle = '#14262c'; c.fillRect(x - 2.6, G0 - z * .3 - h - .6, 5.2, h + 1.2); c.fillStyle = lg(x - 2, 0, x + 2, 0, a, b); c.fillRect(x - 2, G0 - z * .3 - h * p, 4, h * p); }
+    const th = K * 1.12, on = f0 || (pad.id && pad.p >= 1); pic('tour', X.tow - K * .145, G0 - th * .982, K * .29, th); c.fillStyle = lg(0, G0 - 8, 0, G0, '#93a2a4', '#2c4046'); c.beginPath(); c.roundRect(X.pad - 25, G0 - 7, 62, 7, 2); c.fill(); if (still || Math.sin(time * 3) > -.2) add(() => { glow(X.tow, G0 - th * .97, 8, '255,70,40', .9); if (steel) glow(X.ctow, G0 - K * 1.21, 8, '255,70,40', .9); });
+    const who = f0 ? f0.id : pad.id; pic('poutre', X.pad + (on ? 6 : 18), (who ? hatch(who) : G0 - K * .73) + 15, X.tow - X.pad - (on ? 2 : 14), 6);
+    // atelier : les satellites en stock et en fabrication
+    pic('salle', 3, BY - 53, 152, 59.4); for (let x = 144; x < X.tow + 6; x += 29.5) pic('tapis', x, BY - 1, 30, 6); const making = s.lines.filter(l => l.k === 's'), stock = Object.keys(s.sats).filter(k => s.sats[k] > 0); if (making.length && speed && !still) add(() => { const f = TEX.hash(time * 9 | 0, 7); glow(52, BY - 15, 7, '180,220,255', f > .5 ? .8 : .15); glow(116, BY - 15, 7, '255,210,150', f < .5 ? .7 : .15); });
+    [...making.map(l => [l.id, .3 + .6 * (1 - l.left / l.tot)]), ...stock.map(k => [k, 1])].slice(0, 3).forEach(([k, a], i) => { c.globalAlpha = a; pic(k === 'rover' ? 'roverv' : k, 30 + i * 32, BY - 17, 20, 20); }); c.globalAlpha = 1;
+    // pas de tir
+    if (on || (roll && pad.p >= .4)) { if (roll) pic('porteur', px - 24, G0 - 13, 48, 17); if (f0 && f0.t1 - clock < 1) { const q = f0.t1 - clock; smoke(X.pad, G0, 34 * (1 - q), 10, time); flame(X.pad, PY, wide(who), 24 * (1 - q)); } rocket(who, 'full', roll ? px : X.pad, PY, K); if (!roll && !still) for (let i = 0; i < 4; i++) { const a = (time * .3 + i / 4) % 1; puff(i, X.pad - 8 - a * 18, G0 - 50 + a * 10, 6 + a * 18, .3 * (1 - a)); } c.globalAlpha = 1; }
+    if (f0) { const t = clock - f0.t0, h = hatch(who), w = Math.min(7, wide(who) * .75); if (t < load(f0) + .4) { c.fillStyle = 'rgba(10,28,34,.9)'; c.fillRect(X.pad - w / 2, h, w, 26); c.fillStyle = '#ffb45c'; c.fillRect(X.pad - w / 2 + .8, h + 25 - 24 * done / f0.n, w - 1.6, 24 * done / f0.n); } f0.sats.forEach((k, i) => { const p = (t - i * .5) / 2.9; if (p > 0 && p < 1) crate(k, p, who); }); if (t < load(f0)) add(() => { for (let i = 0; i < 5; i++) glow(mid(X.tank, X.pad, (time * .9 + i / 5) % 1), G0 + (f0.o.R.fuel === 'k' ? 9 : 14), 4, '255,220,180', .7); }); }
+    for (const f of up) climb(f, clock - f.t1); for (const [f, r, ship] of back) home(f, clock - r, ship);
+    if (storm) { c.fillStyle = 'rgba(38,50,56,.4)'; c.fillRect(left, high, hx * 2, hy * 2); c.strokeStyle = '#dfeaea'; c.globalAlpha = .4; c.lineWidth = .8; c.beginPath(); for (let i = 0; i < 90; i++) { const x = left + i * 47 % (hx * 2), y = high + (i * 83 + (still ? 0 : time * 420)) % (hy * 2); c.moveTo(x, y); c.lineTo(x - 4, y + 13); } c.stroke(); c.globalAlpha = 1; }
+    if (home0 && !s.pref.cam && hy * 2 > 340) {
+      label(Math.max(X.hall, left + 48), G0 - hz * .97, line ? 'Montage' : roll ? 'Sortie' : fix ? 'Révision' : spare ? 'En réserve' : 'Usine', line ? `${Math.round(prog * 100)} %` : roll ? '' : fix ? `${Math.max(0, fix.left)} j` : spare ? `${s.rockets.filter(r => r.u !== s.load.u).length}` : 'libre', prog);
+      if (!up.length) label(X.pad + 14, G0 - K * 1.17, f0 ? 'Soute' : 'Pas de tir', f0 ? `${done}/${f0.n}` : s.pad > 0 ? `${s.pad} j` : pad.id && !roll ? 'prêt' : 'libre', f0 ? done / f0.n || .001 : 0, '#ffb45c');
+      if (s.tech.recup && !back.length) label(X.cat + 26, G0 - (steel ? K * 1.36 : 74), away ? 'Retour attendu' : 'Récupération');
+    }
+    for (const p of pops) { p.t += dt; c.globalAlpha = Math.max(0, 1 - Math.max(0, p.t - 1.6) / .8); c.font = `700 ${15 / Math.sqrt(cam.z)}px "Barlow Condensed","Roboto Condensed",sans-serif-condensed,sans-serif`; c.textAlign = 'center'; c.lineWidth = 2.6; c.strokeStyle = 'rgba(4,24,30,.85)'; c.strokeText(p.m, p.x, p.y - p.t * 9); c.fillStyle = p.bad ? '#ffb09a' : '#9ff0c0'; c.fillText(p.m, p.x, p.y - p.t * 9); } c.globalAlpha = 1; pops = pops.filter(p => p.t < 2.4);
+    c.setTransform(D, 0, 0, D, 0, 0); c.fillStyle = lg(0, 0, 0, 74, 'rgba(4,22,28,.6)', 'rgba(4,22,28,0)'); c.fillRect(0, 0, W, 74);
+  };
+  B.busy = () => act.length > 0 || (!!pad.id && pad.p < 1); B.state = () => ({ clock, wait, act, pad, cam, U, K, G0 }); B.skip = x => { clock += x; };
+  return B;
+})();
 /* ---------- mode photo ---------- */
 const ALBUM = 'cap-orbite-photos', ALBUM_MAX = 8, album = () => { try { const L = JSON.parse(localStorage.getItem(ALBUM)); return Array.isArray(L) ? L : []; } catch (e) { return []; } };
 const SHOOT = {
@@ -1039,15 +1171,15 @@ const SHOOT = {
 };
 $('shoot').addEventListener('input', e => { const k = e.target.dataset.r, v = +e.target.value; if (!pho || !k) return; if (k === 't') pho.t = v / 1000 * pho.d; if (k === 'z') pho.z = v / 100; if (k === 'r') pho.r = v * Math.PI / 180; });
 let drag = null; cv.addEventListener('pointerdown', e => { if (pho) drag = [e.clientX, e.clientY]; }); addEventListener('pointermove', e => { if (pho && drag) { pho.x += e.clientX - drag[0]; pho.y += e.clientY - drag[1]; drag = [e.clientX, e.clientY]; } }); for (const n of ['pointerup', 'pointercancel']) addEventListener(n, () => { drag = null; });
-let prev = 0, skip = 0;
+let prev = 0, skip = 0, lag = 0, cost = 9;
 function loop(now) {
   const dt = Math.min(.1, (now - prev) / 1000 || 0); prev = now; time += dt;
   music2(); if (flight) cine(dt);
   else {
-    if (owed) back(); if (later.length && $('dlg').hidden) dialog(later.shift());
-    if ($('dlg').hidden && speed) { acc += dt * 1000 * speed; while (acc >= DAY) { acc -= DAY; G.tick(); dirty = true; if (G.s.day % 5 === 0) store(); } }
-    const nu = !down && $('dlg').hidden && G.s.rockets.find(r => !G.s.seen[r.id]); if (nu) { G.s.seen[nu.id] = 1; play({ make: () => rollShots(nu.id), done() { render(); store(); } }); return requestAnimationFrame(loop); }
-    if (dirty && !down) render(); if (skip++ % 2 === 0) draw();
+    if (owed && !base.hold) back(); if (later.length && $('dlg').hidden) dialog(later.shift());
+    if ($('dlg').hidden && speed && !base.hold) { acc += dt * 1000 * speed; while (acc >= DAY) { acc -= DAY; G.tick(); dirty = true; if (G.s.day % 5 === 0) store(); } }
+    const nu = !down && !base.hold && $('dlg').hidden && G.s.rockets.find(r => !G.s.seen[r.id]); if (nu) { G.s.seen[nu.id] = 1; play({ make: () => rollShots(nu.id), done() { render(); store(); } }); return requestAnimationFrame(loop); }
+    if (dirty && !down) render(); lag += dt; if (skip++ % (base.busy() && cost < 6 ? 1 : 2) === 0) { const t0 = performance.now(); draw(lag); cost += (performance.now() - t0 - cost) * .1; lag = 0; }
   }
   requestAnimationFrame(loop);
 }
@@ -1060,12 +1192,12 @@ function whatsNew(had) {
   if (had && old !== v) dialog(`<h2>Nouveautés de la version ${esc(v)}</h2><ul>${meta('nouveautes').split('|').map(x => `<li>${esc(x)}</li>`).join('')}</ul>${btn('close', '', 'Jouer', 0, 'big')}`);
 }
 function start(d) {
-  G.say = m => toast(m, true); let raw = d && d.s; if (!raw) try { raw = JSON.parse(localStorage.getItem(KEY)); } catch (e) { raw = null; }
+  G.say = m => toast(m, true); G.onfly = (o, gain) => base.push(o, gain); let raw = d && d.s; if (!raw) try { raw = JSON.parse(localStorage.getItem(KEY)); } catch (e) { raw = null; }
   const had = G.load(raw); if (!had) G.s = G.fresh(); else wake(); if (d && PAGES[d.tab]) tab = d.tab; if (d && d.speed !== undefined) speed = d.speed;
   document.documentElement.style.setProperty('--grain', `url(${TEX.grain.toDataURL()})`); render(); if (!G.s.seen.intro && !calm.matches) intro(); whatsNew(had && !flight); requestAnimationFrame(loop); setTimeout(() => TEX.planet('earth'), 1500);
 }
 const hot = window.claude && window.claude.hot;
 if (hot && hot.snapshot) hot.snapshot(() => ({ s: G.s, tab, speed }));
 if (hot && hot.ready) hot.ready(start); else start(hot ? hot.data : {});
-window.capOrbite = { save: store, sleep, wake, updateReady() { toast('Mise à jour téléchargée. Elle s’installera à votre prochain retour dans le jeu.'); }, G, get flight() { return flight; } };
+window.capOrbite = { save: store, base, sleep, wake, updateReady() { toast('Mise à jour téléchargée. Elle s’installera à votre prochain retour dans le jeu.'); }, G, get flight() { return flight; } };
 }
