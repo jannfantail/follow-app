@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <title>Cap Orbite</title>
 <meta name="claude:search" content="Jeu de gestion spatiale en français pour téléphone. Le joueur construit des fusées et des satellites, produit le carburant, choisit la fonction de chaque satellite, signe des contrats, lance, récupère et met à jour ses fusées, puis fait évoluer sa base jusqu'à Mars. Lancements, atterrissages et arrivées sur la Lune et Mars en cinématiques. Scène illustrée de base de lancement au crépuscule. Genre tycoon, simulation d'entreprise de fusées.">
-<meta name="version" content="2.0">
-<meta name="nouveautes" content="Tout le graphisme est refait en images 3D, plus réalistes et plus futuristes|Nouvelle station : modules amarrés, tunnels, grands panneaux solaires, lumières|Satellites, fusées, tour, usine, colonie, rover et astronautes redessinés|Fusées toujours à vos couleurs, avec votre nom et votre emblème">
+<meta name="version" content="2.1">
+<meta name="nouveautes" content="Les messages ne cachent plus la page : ils passent dans un bandeau sous la scène|Touchez Journal pour relire les 80 derniers messages|Réserve d’argent du pilote automatique : jusqu’à 100 000 M$">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Barlow:wght@400;500;600&display=swap">
 <style id="hint"></style>
@@ -55,8 +55,10 @@ nav button{border:0;background:none;color:#d4e6e6;min-height:58px;padding:6px 0;
 nav svg{display:block;width:24px;height:24px;margin:0 auto 2px;fill:none;stroke:currentColor;stroke-width:2;stroke-linejoin:round;stroke-linecap:round}
 nav button[aria-current=page]{background:#fff;color:var(--ink)}
 nav i{position:absolute;top:6px;right:calc(50% - 20px);width:9px;height:9px;border-radius:5px;background:#ff6a4d}
-#toast{position:absolute;z-index:2;left:12px;right:12px;bottom:70px;display:grid;gap:6px;pointer-events:none}
-#toast div{background:var(--ink);color:#fff;padding:10px 14px;border-radius:8px;font-size:15px}
+#toast{flex:none;display:flex;align-items:center;gap:10px;width:100%;height:46px;padding:0 14px;border:0;background:var(--ink);color:#fff;font-family:inherit;font-size:14px;line-height:1.25;text-align:left}
+#toast div{flex:1;min-width:0;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}#toast b{flex:none;color:#8fe0ee;font-weight:600}#toast b i{font-style:normal;display:inline-block;min-width:20px;margin-left:6px;padding:1px 5px;border-radius:10px;background:#ff6a4d;color:#2a0d06;text-align:center;font-size:12px}
+#toast.new div{animation:nouv .5s}@keyframes nouv{from{opacity:.4;transform:translateY(6px)}}@media(prefers-reduced-motion:reduce){#toast.new div{animation:none}}
+.log{list-style:none;margin:10px 0 18px;padding:0!important}.log li{display:grid;grid-template-columns:78px minmax(0,1fr);gap:8px;padding:9px 0;border-bottom:1px solid var(--line);line-height:1.35}.log small{color:#4a6268}.stick{position:sticky;bottom:-22px;margin:0 -18px -22px;padding:12px 18px 18px;background:#fff;box-shadow:0 -6px 12px #0c2a3118}.stick .b{width:100%}
 #dlg{position:absolute;z-index:3;inset:0;background:#062027b8;display:flex;align-items:flex-end}#dlg[hidden]{display:none}
 #dlg>div{background:#fff;width:100%;max-height:85%;overflow:auto;padding:22px 18px;border-radius:16px 16px 0 0}
 #dlg h2{font-size:34px}#dlg ul{padding-left:20px;margin:10px 0 18px}
@@ -66,7 +68,7 @@ textarea{width:100%;height:80px;font-size:16px;margin:10px 0;border:1px solid #8
 .ev{background:var(--grain),linear-gradient(#fff4e2,#ffe3c2);box-shadow:inset 0 0 0 1px #d99a5a66,0 2px 6px #0c2a3130;border-radius:12px;padding:14px;margin:0 0 18px}.ev .p{color:#5b4632}
 .sw{display:flex;gap:6px}.sw button{width:44px;height:44px;padding:5px;border:2px solid var(--line);border-radius:10px;background:#fff}.sw button[aria-pressed=true]{border-color:var(--ink)}.sw i{display:block;width:100%;height:100%;border-radius:6px;box-shadow:inset 0 1px #ffffff80,inset 0 0 0 1px #0c2a3130}.sw svg{width:100%;height:100%;display:block}
 .b small{font-size:13px;font-weight:500}.seg .b{padding:6px 4px}input{width:100%;height:48px;font:600 20px Barlow,Roboto,sans-serif;margin:10px 0 14px;border:1px solid #8aa0a3;border-radius:8px;padding:0 12px;user-select:text;-webkit-user-select:text}
-#coach{display:flex;gap:10px;align-items:center;justify-content:space-between;padding:10px 14px;background:linear-gradient(#fff4e2,#ffe3c2);border-top:2px solid #e23d22;font-size:15px;line-height:1.3}#coach[hidden],#app.fly #coach{display:none}#coach .b{flex:none}#app.guide #toast{bottom:150px}#coach small{color:#8a3a1f;font-weight:600}
+#coach{display:flex;gap:10px;align-items:center;justify-content:space-between;padding:10px 14px;background:linear-gradient(#fff4e2,#ffe3c2);border-top:2px solid #e23d22;font-size:15px;line-height:1.3}#coach[hidden],#app.fly #coach{display:none}#coach .b{flex:none}#coach small{color:#8a3a1f;font-weight:600}
 @keyframes hint{to{box-shadow:0 0 0 3px #ff6a4d,0 0 16px 4px #ff6a4d}}@media(prefers-reduced-motion:reduce){#app *{animation-duration:0s!important}}
 .seg.five{gap:5px}.seg.five .b,.seg.plan .b{font-size:16px;padding:6px 2px;position:relative}.seg .b i{position:absolute;top:4px;right:5px;width:8px;height:8px;border-radius:4px;background:#ff6a4d}
 .medals{display:grid;grid-template-columns:repeat(auto-fill,minmax(98px,1fr));gap:10px;margin-top:14px}.medals div{text-align:center;padding:10px 6px;border-radius:10px;background:#eef3f1}.medals div.on{background:var(--grain),linear-gradient(#fff8e6,#ffe8bd);box-shadow:inset 0 0 0 1px #d9a95a80}.medals svg{width:44px;height:50px}.medals b{display:block;font:700 17px/1.1 "Barlow Condensed","Roboto Condensed",sans-serif}.medals span{font-size:13px;line-height:1.2;color:var(--mute);display:block;margin-top:3px}
@@ -105,10 +107,10 @@ nav button[aria-current=page]{background:var(--grain),linear-gradient(#fff,#e6ee
     <div id="speed" role="group" aria-label="Vitesse du temps">
       <button data-a="speed" data-v="0" aria-label="Pause">II</button><button data-a="speed" data-v="1">x1</button><button data-a="speed" data-v="3">x3</button></div>
   </div>
+  <button id="toast" data-a="news" aria-label="Ouvrir le journal"><div role="status"></div><b>Journal</b></button>
   <main id="main"></main>
   <div id="coach" role="status" hidden></div>
   <nav id="nav"></nav>
-  <div id="toast" role="status"></div>
   <div id="dlg" role="dialog" aria-modal="true" hidden><div></div></div>
 </div>
 <script src="tex.js"></script>

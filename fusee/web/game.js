@@ -164,7 +164,7 @@ const PARTS = {
 };
 const NEED = { moineau: 1, faucon: 4, lourd: 10, condor: 16, titan: 40, perso: 6 }, SURPLUS = .8, AUTO_MAX = 9;
 // --- pilote automatique : [groupe, nom, effet] ---
-const KEEP = [0, 10, 25, 50, 100, 200, 500, 1000];
+const KEEP = [0, 10, 25, 50, 100, 200, 500, 1000, 2500, 5000, 10000, 25000, 50000, 100000];
 const BOT = {
   sign:   ['Contrats', 'Signer les contrats', 'Prend les mieux payés, un par chantier'],
   jobs:   ['Contrats', 'Fabriquer pour les contrats', 'Le satellite, et la fusée s’il en manque une'],

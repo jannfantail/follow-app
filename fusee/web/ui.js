@@ -191,7 +191,7 @@ const PAGES = {
   robot() {
     const b = G.s.bot, n = Object.values(b.on).filter(Boolean).length; let g = '', i = KEEP.indexOf(b.keep);
     let h = `<h2>Pilote automatique</h2><p class="p">Activez ce que vous ne voulez plus faire à la main. Chaque règle dit ce qu’elle fait ou ce qu’elle attend.</p>${speed ? '' : '<p class="bad" style="margin-top:8px">Le temps est en pause : rien n’avance. Touchez x1 ou x3.</p>'}`
-      + row('', 'Réserve d’argent', 'Les achats automatiques n’y touchent jamais', `<div class="step"><button class="b alt" data-a="keep" data-v="-1" aria-label="Baisser la réserve" ${i ? '' : 'disabled'}>−</button><b style="min-width:58px">${fmt(b.keep)}</b><button class="b alt" data-a="keep" data-v="1" aria-label="Augmenter la réserve" ${i < KEEP.length - 1 ? '' : 'disabled'}>+</button></div>`)
+      + row('', 'Réserve d’argent', 'Les achats automatiques n’y touchent jamais', `<div class="step"><button class="b alt" data-a="keep" data-v="-1" aria-label="Baisser la réserve" ${i ? '' : 'disabled'}>−</button><b style="min-width:92px;white-space:nowrap">${fmt(b.keep)}</b><button class="b alt" data-a="keep" data-v="1" aria-label="Augmenter la réserve" ${i < KEEP.length - 1 ? '' : 'disabled'}>+</button></div>`)
       + `<div class="row" style="margin:12px 0">${btn('bot', 'all', 'Tout activer', n === Object.keys(BOT).length)}${btn('bot', 'none', 'Tout couper', !n, 'alt')}</div>`;
     for (const k in BOT) { const [q, t, d] = BOT[k], on = !!b.on[k], [c, m] = G.botState(k); if (q !== g) h += `<h2>${g = q}</h2>`; h += row('', t, d + (m ? `<br><span class="${c === 'wait' ? 'bad' : 'good'}">${m}</span>` : ''), `<button class="b ${on ? '' : 'alt'}" data-a="bot" data-v="${k}" aria-pressed="${on}" aria-label="${t}">${on ? 'Activé' : 'Coupé'}</button>`); }
     return h + '<h2>Journal</h2>' + (b.log.map(x => `<div class="r w"><div class="p">${esc(x.t)}</div><div class="p">jour ${x.d}</div></div>`).join('') || '<p class="p">Rien encore. Les actions automatiques s’afficheront ici.</p>');
@@ -298,7 +298,20 @@ function render() {
   }
   coach(); for (const b of $('speed').children) b.setAttribute('aria-pressed', +b.dataset.v === speed);
 }
-function toast(m) { if (/^(Défi|Médaille|Objectif)/.test(m)) chime(); const d = document.createElement('div'); d.textContent = m; $('toast').append(d); while ($('toast').children.length > 3) $('toast').firstChild.remove(); setTimeout(() => d.remove(), 3600); }
+// messages : une ligne sous la scène, jamais par-dessus la page ; tout se relit dans le journal
+const news = []; let unread = 0, calmTo = 0, lineT = 0;
+function toast(m, auto) {
+  if (/^(Défi|Médaille|Objectif)/.test(m)) chime(); news.unshift({ d: G.s ? G.s.day : 1, m }); news.length = Math.min(news.length, 80); unread++;
+  $('toast').lastElementChild.innerHTML = `Journal<i>${unread > 99 ? '99+' : unread}</i>`;
+  clearTimeout(lineT); const wait = auto ? calmTo - Date.now() : 0; if (wait > 0) lineT = setTimeout(line, wait, m, 1500); else line(m, auto ? 1500 : 3000);
+}
+function line(m, ms) { // chaque message reste lisible 1,5 s au moins, 3 s si c'est une réponse à votre geste
+  const e = $('toast'); calmTo = Date.now() + ms; e.firstElementChild.textContent = m; e.classList.remove('new'); void e.offsetWidth; e.classList.add('new');
+}
+function journal() {
+  unread = 0; $('toast').lastElementChild.textContent = 'Journal'; let d = 0;
+  dialog(`<h2>Journal</h2>${news.length ? `<ul class="log">${news.map(x => `<li><small>${x.d === d ? '' : `Jour ${d = x.d}`}</small><span>${esc(x.m)}</span></li>`).join('')}</ul>` : '<p class="p" style="margin:10px 0 18px">Rien pour l’instant. Les nouvelles de la base s’écriront ici.</p>'}<div class="stick">${btn('close', '', 'Fermer')}</div>`); $('dlg').firstElementChild.scrollTop = 0;
+}
 function dialog(h) { $('dlg').firstElementChild.innerHTML = h; $('dlg').hidden = false; const b = $('dlg').querySelector('button'); if (b) b.focus({ preventScroll: true }); }
 // --- visite guidée : [texte, ce qu'il faut montrer, étape finie ?] ---
 const STEPS = [
@@ -342,6 +355,7 @@ const ACT = {
     const q = M(); if (v === 'essai') { render(); dialog(`<h2>${Math.round(q.m)} m parcourus</h2><p>${q.s} roches et ${q.ice} blocs de glace. Prenez de l’élan avant les montées, et relâchez en descente pour économiser la batterie.</p><div class="row">${btn('rover', 'essai', 'Recommencer')}${btn('close', '', 'Fermer', 0, 'alt')}</div>`); return; }
     if (q.m < 5 && !q.s) { render(); toast('Sortie annulée, la batterie reste pleine'); return; } const had = G.s.rov.cave[v], out = G.rover({ land: v, s: q.s, ice: q.ice, cave: q.cave, m: q.m }); G.goals(); store(); const end = () => { render(); dialog(`<h2>${q.cave && !had ? 'Une grotte sur Mars' : 'Le rover est rentré'}</h2><ul>${(out || []).map(x => `<li>${esc(x)}</li>`).join('')}</ul>${btn('close', '', 'Continuer', 0, 'big')}`); };
     if (q.cave && !had) play({ make: () => [{ d: 6.4, fade: 1, f(t, p) { cavern(v === 'plaine' ? 'mars' : 'ice', t, p); cap(t < 3 ? 'Sous la surface' : 'Un abri pour la colonie'); } }], done: end }); else end(); } }); },
+  news() { journal(); },
   scan() { if (G.scan()) toast('Télescopes pointés'); },
   star() { let ok; $('dlg').hidden = true; play({ make: () => [starShot(q => { ok = q; })], done() { const w = ok && G.found(); G.goals(); store(); render(); if (w) dialog(`<h2>${w.n}</h2><p>${w.ty}, à ${w.al} années-lumière. Habitable à ${w.hab} %.</p><p class="p">${w.hab >= HAB ? 'On pourrait y vivre : ce monde peut accueillir l’arche.' : `Il faudrait ${HAB} % pour y envoyer l’arche. Continuez à chercher : vos télescopes trouvent des mondes de plus en plus accueillants.`}</p><p style="margin-top:14px">${btn('close', '', 'Continuer', 0, 'big')}</p>`); else if (ok === false) toast('Pas trouvée. Regardez encore, c’est gratuit'); } }); },
   yard() { play({ make: () => [{ d: 8, fade: 1, f(t, p) { yard(G.s.exo.a, 9 + t, p); cap(G.s.exo.a > 3 ? 'L’arche est prête' : `${G.s.exo.a} section${G.s.exo.a > 1 ? 's' : ''} sur 4`); } }], done: render }); },
@@ -372,7 +386,7 @@ const ACT = {
   rk(v) { G.s.load.u = +v; }, more(v) { const l = G.s.load.sats; l[v] = Math.min(G.s.sats[v], (l[v] || 0) + 1); }, less(v) { const l = G.s.load.sats; l[v] = Math.max(0, (l[v] || 0) - 1); },
   ins() { G.s.load.ins = !G.s.load.ins; }, go: launch, intro, cine() { G.s.cine = G.s.cine === 'court' ? 'long' : 'court'; }, snd(k) { const p = G.s.pref; p[k] = !p[k]; if (k === 'mus') amb(p.mus); if (k === 'voix' && p.voix) speak('Trois, deux, un, décollage'); }, close() { $('dlg').hidden = true; },
   ask0() { dialog(`<h2>Recommencer à zéro ?</h2><p>Vos fusées, satellites et recherches repartent du début. La partie du jour ${G.s.day} reste gardée dans Options tant que vous n’en recommencez pas une autre. Choisissez la difficulté :</p>${Object.entries(MODES).map(([i, x]) => row('', x.n, x.d, btn('wipe', i, 'Commencer', 0, i === 'normal' ? 'hot' : 'alt'))).join('')}<p style="margin-top:14px">${btn('close', '', 'Continuer ma partie', 0, 'big')}</p>`); },
-  wipe(v) { keep(); $('dlg').hidden = true; G.s = G.fresh(MODES[v] ? v : 'normal'); bsub = 'jeu'; tab = 'base'; $('main').scrollTop = 0; store(); toast('Nouvelle partie'); intro(); },
+  wipe(v) { keep(); $('dlg').hidden = true; G.s = G.fresh(MODES[v] ? v : 'normal'); news.length = unread = 0; bsub = 'jeu'; tab = 'base'; $('main').scrollTop = 0; store(); toast('Nouvelle partie'); intro(); },
   swap() { const o = before(); if (!o) return; keep(); if (G.load(o)) { G.s.at = Date.now(); bsub = 'jeu'; $('main').scrollTop = 0; store(); toast(`Retour au jour ${G.s.day}`); } },
   save() { dialog(`<h2>Sauvegarde</h2><p>La partie est gardée automatiquement sur ce téléphone. Pour la déplacer, copiez ce code, puis collez-le sur l’autre appareil.</p><label for="code">Code de la partie</label><textarea id="code" spellcheck="false"></textarea><p id="codemsg" class="p"></p><div class="row">${btn('copy', '', 'Copier')}${btn('import', '', 'Charger ce code', 0, 'alt')}${btn('close', '', 'Fermer', 0, 'alt')}</div>`); $('code').value = btoa(unescape(encodeURIComponent(JSON.stringify(G.s)))); },
   copy() { $('code').select(); const m = t => { $('codemsg').textContent = t; }; const no = () => m('Copie refusée. Le code est sélectionné : copiez-le à la main.'); try { navigator.clipboard.writeText($('code').value).then(() => m('Code copié.'), no); } catch (e) { no(); } },
@@ -980,7 +994,7 @@ const introShots = () => [
   { d: 4.2, cap: 'Votre premier pas de tir', f(t, p) { look(mid(2.4, 1, ease(p)), W * .72, mid(H * .72, H * .5, ease(p))); scene(null); } }];
 const rollShots = id => [{ d: 6, fade: 1, snd: t => t > .6 && t < 2.6 ? .12 : 0, clank: .6, f(t, p) { cap(t > 2 ? `Nouvelle fusée : ${ROCKETS[id].n}` : ''); hangar(id, t, p); } }];
 
-function play(f) { pho = null; amb(false); flight = { ...f, t: 0, i: 0, st: 0 }; flight.shots = f.make(flight); $('app').classList.add('fly'); $('toast').replaceChildren(); music(flight.shots.reduce((a, s) => a + Math.min(12, s.d), 0)); cap(''); }
+function play(f) { pho = null; amb(false); flight = { ...f, t: 0, i: 0, st: 0 }; flight.shots = f.make(flight); $('app').classList.add('fly'); music(flight.shots.reduce((a, s) => a + Math.min(12, s.d), 0)); cap(''); }
 function nextShot() { flight.i++; flight.st = 0; cap(''); rumbleTo(0); if (flight.i >= flight.shots.length) endCine(); }
 function endCine() { const f = flight; if (!f) return; rumbleTo(0); music(0); flight = null; pho = null; look(); cap(''); $('snap').hidden = true; amb(true); $('tele').textContent = ''; $('app').classList.remove('fly'); f.done(); }
 function finish() { // vignette et grain communs à tous les plans
@@ -1046,7 +1060,7 @@ function whatsNew(had) {
   if (had && old !== v) dialog(`<h2>Nouveautés de la version ${esc(v)}</h2><ul>${meta('nouveautes').split('|').map(x => `<li>${esc(x)}</li>`).join('')}</ul>${btn('close', '', 'Jouer', 0, 'big')}`);
 }
 function start(d) {
-  G.say = toast; let raw = d && d.s; if (!raw) try { raw = JSON.parse(localStorage.getItem(KEY)); } catch (e) { raw = null; }
+  G.say = m => toast(m, true); let raw = d && d.s; if (!raw) try { raw = JSON.parse(localStorage.getItem(KEY)); } catch (e) { raw = null; }
   const had = G.load(raw); if (!had) G.s = G.fresh(); else wake(); if (d && PAGES[d.tab]) tab = d.tab; if (d && d.speed !== undefined) speed = d.speed;
   document.documentElement.style.setProperty('--grain', `url(${TEX.grain.toDataURL()})`); render(); if (!G.s.seen.intro && !calm.matches) intro(); whatsNew(had && !flight); requestAnimationFrame(loop); setTimeout(() => TEX.planet('earth'), 1500);
 }
