@@ -168,4 +168,23 @@ const c = JSON.parse(JSON.stringify(G.s)); assert(G.load(c)); assert(!G.load({ v
   for (let i = 0; i < 3; i++) { s.pad = 0; go('condor', { plein: 1 }); } assert.strictEqual(s.depot, 3); s.pad = 0; go('condor', { mars: 1 }); assert.strictEqual(s.depot, 3); // charge légère : le plein est gardé
   const q = ['lune', 'mars', 'mineur'].map(f => [f, Math.floor(G.reach('condor', SATS[f].o) / SATS[f].t)]).find(([f, n]) => n * SATS[f].t > G.reach('condor', SATS[f].o) / 1.4 + .01); assert(q); s.pad = 0; go('condor', { [q[0]]: q[1] }); assert.strictEqual(s.depot, 2); assert(G.reach('condor', 'leo') === G.cap('condor'));
   G.dice = () => 0; assert(G.fault(.1)); s.st.launch = 2; assert(!G.fault(.1)); s.st.launch = 9; s.jobs = []; s.sats = { meteo: 1 }; s.load.sats = {}; s.rockets = [{ u: 9001, id: 'faucon', fl: 0 }]; s.bot.on = { own: true }; s.pad = 0; s.wx = 'calme'; const n = s.st.launch, msg = G.autoFly(); assert(/reporté/.test(msg), String(msg)); assert( s.st.launch === n && s.rockets.length === 1 && s.sats.meteo === 1 && s.pad === 2); G.dice = () => 1; }
+{ // bourse, événements et suites
+  const { FIRMS } = require('../web/game.js');
+  let s = G.s = G.fresh(); G.rnd = rng(5); assert(!G.list(), 'trop tôt'); s.st.ok = 12; s.st.launch = 12; s.st.contracts = 6; s.money = 5000;
+  let m = s.money; assert(G.list() > 0); assert(s.money > m && s.bourse.fl === .1); while (G.issue(.1)); assert(s.bourse.fl <= .49 && s.bourse.fl > .48);
+  // vendre puis racheter ses propres actions ne crée pas d'argent
+  for (const n of [.05, .1, .2, .4]) { s.bourse.fl = 0; const a = s.money; G.issue(n); G.recall(n); assert(s.money < a, 'aller-retour perdant'); }
+  s.bourse.fl = .2; s.bourse.conf = 80; for (let i = 0; i < 40; i++) { s.ev = null; G.tick(); } const hi = s.bourse.px; for (let i = 0; i < 8; i++) { s.st.launch++; G.market(); } assert(s.bourse.conf < 60); assert(s.bourse.h.length <= 91 && s.bourse.h.every(Number.isFinite)); assert(hi > 0);
+  // actions des autres : jamais plus que la mise, plafond, dividendes, avantage, prise de contrôle
+  for (const k in FIRMS) for (let d = 0; d < 4000; d += 7) { const q = G.quoteOf(k, d); assert(q > 0 && Number.isFinite(q)); }
+  s.money = 1e6; m = s.money; const up = G.upkeep(); assert(G.buyStock('quasar', 10)); assert(G.sellStock('quasar', 10) && s.money < m); assert(!s.bourse.hold.quasar); for (let i = 0; i < 9; i++) G.buyStock('quasar', 10); assert.strictEqual(s.bourse.hold.quasar.n, 49); assert(!G.buyStock('quasar', 1)); assert(G.upkeep() < up); assert(G.divRev() > 0);
+  for (let i = 0; i < 6; i++) G.buyStock('r0', 10); assert(!s.own[0]); assert(G.control(0)); assert(s.own[0].rev > 0 && !s.bourse.hold.r0 && !G.listed().includes('r0'));
+  s.money = 1e6; G.buyStock('r1', 10); assert(G.buyRival(1) || G.score() <= G.rivals()[1].p); s.money = 0; assert(!G.buyStock('titane', 5));
+  // une suite arrive bien plusieurs semaines après
+  s.then = []; s.ev = null; s.money = 5000; G.happen('comete'); G.answer(0); assert.strictEqual(s.then.length, 1); let seen = 0; for (let i = 0; i < 40; i++) { if (s.ev && s.ev.k !== 'comete2') s.ev = null; if (s.ev) seen = 1; G.tick(); } assert(seen, 'suite'); assert(Object.keys(EVENTS).length >= 34);
+  // la réponse par défaut ne coûte rien ; hors ligne, on ne perd pas d'argent
+  for (const k in EVENTS) { const o = EVENTS[k].o[EVENTS[k].o.length - 1]; assert(!o.c && !o.C, k); }
+  s.ev = null; s.bourse.fl = .4; s.bourse.div = 2; m = s.money; G.away(9999); assert(s.money >= m); assert(!Object.keys(s.bourse.hold).some(k => k === 'titane'));
+  const old = JSON.parse(JSON.stringify(s)); delete old.bourse; delete old.then; delete old.evr; G.load(JSON.stringify(old)); G.s.ev = null; for (let i = 0; i < 50; i++) G.tick(); assert(G.s.bourse.hold && Number.isFinite(G.s.money));
+}
 console.log(`Sauvetages : ${saved}`); console.log(`OK : ${won}/20 parties arrivent sur Mars`);

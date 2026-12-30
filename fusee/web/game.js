@@ -191,6 +191,7 @@ const BOT = {
   crew:   ['Entreprise', 'Entraîner les astronautes', 'En garde toujours un disponible'],
   col:    ['Entreprise', 'Construire sur Mars', 'Le bâtiment le moins cher d’abord'],
   ore:    ['Entreprise', 'Vendre les minerais', 'Seulement quand le cours est haut'],
+  ev:     ['Entreprise', 'Répondre aux événements', 'Choisit la réponse la plus sûre, sans grosse dépense'],
   repay:  ['Entreprise', 'Rembourser les prêts', 'Quand la caisse est confortable'],
 };
 // --- difficulté : pay = contrats, ok = réussite des tirs, up = entretien, aid = remboursement d'un échec, riv = rivaux, away = jours hors ligne au plus, bot = part des contrats signés par le pilote ---
@@ -298,32 +299,98 @@ const RIVALS = [{ n: 'Comète Rouge', c: '#d5452b', r: .4, moon: 800, mars: 1700
 const JUP_WIN = 1200, POACH = 3, POACH_EVERY = 20;
 // --- événements : le dernier choix est celui pris si l'on ne répond pas ---
 const EVENTS = {
-  soleil: { n: 'Éruption solaire', d: 'Une tempête de particules arrive sur vos satellites.', ok: s => s.orbit.length > 1, o: [
+  soleil: { a: 'telecom', n: 'Éruption solaire', d: 'Une tempête de particules arrive sur vos satellites.', ok: s => s.orbit.length > 1, o: [
     { t: 'Les mettre à l’abri', c: 2, f: s => (s.rep = Math.min(100, s.rep + 1), 'Satellites protégés') },
     { t: 'Prendre le risque', f: (s, r) => { if (r > .4) return 'Rien de grave'; for (const o of s.orbit) o.left = Math.max(5, o.left - 25); return 'Vos satellites ont vieilli de 25 jours'; } }] },
-  debris: { n: 'Débris en approche', d: 'Un vieux morceau de fusée croise l’orbite d’un satellite.', ok: s => s.orbit.length > 0, o: [
+  debris: { a: 'cargo', n: 'Débris en approche', d: 'Un vieux morceau de fusée croise l’orbite d’un satellite.', ok: s => s.orbit.length > 0, o: [
     { t: 'Dévier le satellite', c: 1, f: () => 'Débris évité' },
     { t: 'Laisser passer', f: (s, r) => { if (r > .35) return 'Le débris est passé à côté'; const o = s.orbit[0]; o.left = Math.max(5, Math.round(o.left / 2)); return `${SATS[o.f].n} abîmé, sa durée de vie est divisée par deux`; } }] },
-  urgence: { n: 'Commande urgente', d: 'Un client a perdu son satellite et paie très bien pour le remplacer vite.', ok: s => s.offers.length < 5, o: [
+  urgence: { a: 'telecom', n: 'Commande urgente', d: 'Un client a perdu son satellite et paie très bien pour le remplacer vite.', ok: s => s.offers.length < 5, o: [
     { t: 'Voir son offre', f: () => { G.offer(1.6); return 'Offre ajoutée à la liste des clients'; } }, { t: 'Refuser', f: () => 'Le client ira ailleurs' }] },
-  visite: { n: 'Visite d’un ministre', d: 'Le gouvernement veut voir la base. Une belle réception aiderait vos demandes de prêt.', o: [
+  visite: { a: 'capsule', n: 'Visite d’un ministre', d: 'Le gouvernement veut voir la base. Une belle réception aiderait vos demandes de prêt.', o: [
     { t: 'Grande réception', c: 3, f: s => (s.rep = Math.min(100, s.rep + 10), '+10 points de réputation') }, { t: 'Visite simple', f: s => (s.rep = Math.min(100, s.rep + 3), '+3 points de réputation') }] },
-  mecene: { n: 'Une mécène vous écrit', d: 'Elle veut soutenir l’aventure spatiale. À quoi servira son don ?', o: [
+  mecene: { a: 'tete1', n: 'Une mécène vous écrit', d: 'Elle veut soutenir l’aventure spatiale. À quoi servira son don ?', o: [
     { t: 'À la recherche', f: (s, r, q) => { const n = Math.round(8 * q); s.sci += n; return `+${n} points de recherche`; } }, { t: 'À la caisse', f: (s, r, q) => { const n = Math.round(9 * q); s.money += n; return `+${fmt(n)}`; } }] },
-  film: { n: 'Tournage sur la base', d: 'Un studio veut filmer votre pas de tir pendant 4 jours.', o: [
+  film: { a: 'tete2', n: 'Tournage sur la base', d: 'Un studio veut filmer votre pas de tir pendant 4 jours.', o: [
     { t: 'Accepter', f: (s, r, q) => { const n = Math.round(12 * q); s.money += n; s.pad += 4; return `+${fmt(n)}, pas de tir occupé 4 jours`; } }, { t: 'Refuser', f: () => 'Le studio filmera ailleurs' }] },
-  ecole: { n: 'Une école demande une visite', d: 'Trente enfants rêvent de voir une fusée de près.', o: [
+  ecole: { a: 'labom', n: 'Une école demande une visite', d: 'Trente enfants rêvent de voir une fusée de près.', o: [
     { t: 'Leur montrer le labo', f: s => (s.sci += 5, 'Leurs questions donnent des idées : +5 recherche') }, { t: 'Leur montrer la fusée', f: s => (s.rep = Math.min(100, s.rep + 5), '+5 points de réputation') }] },
-  fuite: { n: 'Fuite dans une cuve', d: 'Une vanne de kérosène perd du carburant.', ok: s => s.fuel.k > 20, o: [
+  fuite: { a: 'moteur', n: 'Fuite dans une cuve', d: 'Une vanne de kérosène perd du carburant.', ok: s => s.fuel.k > 20, o: [
     { t: 'Réparer tout de suite', c: 1, f: () => 'Vanne réparée' }, { t: 'Réparer demain', f: s => { const n = Math.round(s.fuel.k * .25); s.fuel.k -= n; return `${n} t de kérosène perdues`; } }] },
+  // C = prix à l'échelle de l'entreprise ; b = même échelle dans les gains ; seq = suite d'un choix passé ; on = effet à l'arrivée ; fx = visible sur la base ; la dernière réponse, prise en cas d'oubli, est toujours sans dépense
+  krach: { n: 'Krach boursier', d: 'Les cours plongent dans le monde entier. Ils remonteront peu à peu.', a: 'telecom', on: () => G.shock('*', -.3), ok: s => G.traded(), o: [
+    { t: 'Rassurer vos actionnaires', C: .3, f: () => (G.faith(12), 'Vos actionnaires gardent confiance') }, { t: 'Garder son calme', f: () => 'Les prix sont bas : c’est le moment d’acheter dans Base > Bourse' }] },
+  bulle: { n: 'Folie des actions spatiales', d: 'Tout le monde veut investir dans l’espace. Les cours s’envolent, sans doute trop haut.', a: 'internet', on: () => G.shock('*', .3), ok: s => G.traded(), o: [
+    { t: 'En rajouter', f: () => (G.faith(10), G.later('degonfle', 26), 'La fièvre monte encore. Pour combien de temps ?') }, { t: 'Appeler à la prudence', f: s => (s.rep = Math.min(100, s.rep + 5), '+5 points de réputation. C’est aussi le moment de vendre') }] },
+  degonfle: { seq: 1, n: 'La bulle se dégonfle', d: 'Les investisseurs retrouvent la raison et les cours baissent d’un coup.', a: 'internet', on: () => G.shock('*', -.25), o: [
+    { t: 'Montrer vos comptes', f: (s, r) => r < .7 ? (G.faith(8), 'Vos comptes sont solides : la confiance revient') : 'Les marchés n’écoutent personne aujourd’hui' }, { t: 'Attendre', f: () => 'Les cours remonteront avec le temps' }] },
+  rumeur: { n: 'Une rumeur circule', d: 'Un journal affirme que votre prochaine fusée a un défaut.', a: 'moteur', ok: s => s.bourse.on, o: [
+    { t: 'Ouvrir l’atelier à la presse', C: .12, f: () => (G.faith(9), 'Les journalistes repartent convaincus') }, { t: 'Répondre avec humour', f: (s, r) => r < .6 ? (G.faith(6), s.rep = Math.min(100, s.rep + 3), 'Tout le monde a ri, la rumeur est oubliée') : (G.faith(-5), 'La blague est mal passée') }, { t: 'Ne rien dire', f: () => (G.faith(-3), 'Le doute s’installe un peu') }] },
+  opa: { n: 'Un fonds veut vos actions', d: 'Un grand fonds cherche à entrer dans votre entreprise. Vous gardez toujours la majorité.', a: 'telecom', ok: s => s.bourse.on && s.bourse.fl > .15, o: [
+    { t: 'Faire monter les prix', f: (s, r) => r < .65 ? (G.shock('moi', .22), 'Le fonds achète cher : votre cours s’envole') : 'Le fonds renonce' }, { t: 'L’accueillir au conseil', f: () => (G.faith(8), 'Un actionnaire de poids vous soutient') }] },
+  analyste: { n: 'Une analyste visite la base', d: 'Son rapport sera lu par tous les investisseurs.', a: 'labom', ok: s => s.bourse.on, o: [
+    { t: 'Tout lui montrer', f: (s, r) => r < .75 ? (G.faith(10), 'Rapport excellent') : (G.faith(-4), 'Elle a trouvé l’atelier en désordre') }, { t: 'Visite guidée', f: () => (G.faith(4), 'Rapport favorable') }] },
+  tuyau: { n: 'Un conseil trop beau', d: 'Un inconnu vous propose des informations secrètes sur une entreprise cotée. C’est interdit.', a: 'obs', ok: s => G.traded(), o: [
+    { t: 'L’écouter', f: (s, r, q, b) => { if (r < .6) { s.rep = Math.max(0, s.rep - 10); return 'L’affaire est découverte : −10 points de réputation'; } s.money += b; return `Le conseil était bon : +${fmt(b)}`; } }, { t: 'Le signaler', f: s => (s.rep = Math.min(100, s.rep + 5), G.faith(4), '+5 points de réputation') }] },
+  aurore: { n: 'Tempête solaire géante', d: 'Des aurores illuminent la base, mais vos satellites souffrent.', a: 'science', fx: 14, ok: s => s.orbit.length > 3, o: [
+    { t: 'Mettre les satellites en veille', C: .15, f: () => 'Tous vos satellites sont saufs' }, { t: 'Étudier la tempête', f: (s, r, q) => { const n = Math.round(6 + q * 8); s.sci += n; for (const o of s.orbit) o.left = Math.max(5, o.left - 8); return `+${n} recherche, mais vos satellites vieillissent de 8 jours`; } }, { t: 'Inviter le public', f: (s, r, q, b) => { const n = Math.round(b * .4); s.money += n; for (const o of s.orbit) o.left = Math.max(5, o.left - 8); return `Une nuit magique : +${fmt(n)}. Vos satellites vieillissent de 8 jours`; } }] },
+  comete: { n: 'Une comète traverse le ciel', d: 'Elle ne reviendra pas avant mille ans.', a: 'science', fx: 24, o: [
+    { t: 'La suivre jour et nuit', C: .15, f: () => (G.later('comete2', 22), 'Vos équipes l’observent. Résultats dans quelques semaines') }, { t: 'Vendre les images', f: (s, r, q, b) => { const n = Math.round(b * .5); s.money += n; return `Les photos font le tour du monde : +${fmt(n)}`; } }] },
+  comete2: { seq: 1, n: 'Les secrets de la comète', d: 'Vos mesures montrent de l’eau et des molécules rares.', a: 'science', o: [
+    { t: 'Publier les résultats', f: (s, r, q) => { const n = Math.round(12 + q * 14); s.sci += n; s.rep = Math.min(100, s.rep + 4); return `+${n} recherche, +4 points de réputation`; } }, { t: 'Vendre les données', f: (s, r, q, b) => { const n = Math.round(b * .9); s.money += n; return `+${fmt(n)}`; } }] },
+  signal: { n: 'Un signal mystérieux', d: 'Une antenne capte un message qui se répète toutes les 73 secondes.', a: 'nav', ok: s => s.st.ok > 5, o: [
+    { t: 'Le décoder en secret', C: .2, f: () => (G.later('signal2', 30), 'Vos équipes travaillent jour et nuit') }, { t: 'Prévenir le monde entier', f: s => (s.rep = Math.min(100, s.rep + 6), G.later('signal2', 18), '+6 points de réputation. Tous les observatoires vous aident') }] },
+  signal2: { seq: 1, n: 'Le signal est décodé', d: 'Pas de petits hommes verts : une étoile inconnue, réglée comme une horloge.', a: 'nav', o: [
+    { t: 'Lui donner votre nom', f: (s, r, q) => { const n = Math.round(10 + q * 10); s.sci += n; s.rep = Math.min(100, s.rep + 5); return `L’étoile « ${s.brand.n} » entre dans les atlas : +${n} recherche, +5 réputation`; } }, { t: 'En faire une horloge', f: (s, r, q, b) => { const n = Math.round(b); s.money += n; return `Une horloge parfaite pour les satellites : +${fmt(n)}`; } }] },
+  etoiles: { n: 'Pluie d’étoiles filantes', d: 'Cent étoiles filantes par heure, visibles depuis la plage.', a: 'meteo', fx: 8, o: [
+    { t: 'Nuit des sciences', f: (s, r, q) => { const n = Math.round(4 + q * 4); s.sci += n; return `+${n} points de recherche`; } }, { t: 'Soirée sur la plage', f: (s, r, q, b) => { const n = Math.round(b * .3); s.money += n; return `+${fmt(n)}`; } }] },
+  menage: { n: 'Grand ménage en orbite', d: 'L’agence internationale cherche une entreprise pour ramasser de vieux débris.', a: 'cargo', ok: s => s.st.ok > 8, o: [
+    { t: 'Accepter la mission', f: (s, r, q, b) => { const n = Math.round(b * .8); s.money += n; s.pad += 2; return `+${fmt(n)}, pas de tir occupé 2 jours`; } }, { t: 'Laisser la place', f: () => 'Une autre entreprise s’en charge' }] },
+  depannage: { n: 'Un rival en difficulté', d: 'Le satellite d’un concurrent ne répond plus. Vos ingénieurs sauraient le réparer.', a: 'telecom', ok: s => s.st.ok > 5, o: [
+    { t: 'L’aider gratuitement', C: .06, f: s => (s.rep = Math.min(100, s.rep + 6), G.later('merci', 28), '+6 points de réputation') }, { t: 'Se faire payer', f: (s, r, q, b) => { const n = Math.round(b * .35); s.money += n; return `+${fmt(n)}`; } }] },
+  merci: { seq: 1, n: 'Un rival reconnaissant', d: 'L’entreprise que vous avez dépannée n’a pas oublié.', a: 'telecom', o: [
+    { t: 'Accepter son cadeau', f: (s, r, q, b) => { const n = Math.round(b * 1.1); s.money += n; return `+${fmt(n)}`; } }, { t: 'Proposer un labo commun', f: (s, r, q) => { const n = Math.round(12 + q * 12); s.sci += n; return `+${n} points de recherche`; } }] },
+  greve: { n: 'Grève à l’atelier', d: 'Les équipes demandent de meilleures conditions de travail.', a: 'moteur', fx: 10, ok: s => s.st.launch > 6, o: [
+    { t: 'Améliorer l’atelier', C: .25, f: s => (s.rep = Math.min(100, s.rep + 5), s.fx = null, 'Le travail reprend dans la bonne humeur, +5 réputation') }, { t: 'Négocier', f: (s, r) => r < .6 ? (s.fx = null, 'Accord trouvé dans la nuit') : (s.pad += 3, 'Discussions longues : pas de tir fermé 3 jours') }, { t: 'Attendre', f: s => (s.pad += 2, 'Le pas de tir reste fermé 2 jours') }] },
+  espion: { n: 'Un espion au labo', d: 'Quelqu’un a photographié vos plans pendant la nuit.', a: 'coque', ok: s => s.sci > 20, o: [
+    { t: 'Mener l’enquête', C: .15, f: () => (G.later('proces', 25), 'L’enquête suit une piste sérieuse') }, { t: 'Changer les serrures', f: s => { const n = Math.min(60, Math.round(s.sci * .02)); s.sci -= n; return `Il a filé avec quelques idées : −${n} recherche`; } }] },
+  proces: { seq: 1, n: 'L’espion est démasqué', d: 'Un concurrent avait payé pour vos plans.', a: 'coque', o: [
+    { t: 'Aller au tribunal', f: (s, r, q, b) => { if (r < .7) { const n = Math.round(b * 1.6); s.money += n; return `Procès gagné : +${fmt(n)}`; } return 'Procès perdu, faute de preuves'; } }, { t: 'Accord à l’amiable', f: (s, r, q, b) => { const n = Math.round(b * .8); s.money += n; return `+${fmt(n)}`; } }] },
+  president: { n: 'Visite présidentielle', d: 'Toute la presse suit. Que montrer ?', a: 'capsule', ok: s => s.st.ok > 10, o: [
+    { t: 'La salle de contrôle', f: s => (s.rep = Math.min(100, s.rep + 6), G.later('commande', 20), '+6 points de réputation. Une commande se prépare') }, { t: 'Le laboratoire', f: (s, r, q) => { const n = Math.round(8 + q * 8); s.sci += n; return `Un budget de recherche : +${n} points`; } }] },
+  commande: { seq: 1, n: 'La commande de l’État', d: 'Le gouvernement confie un satellite à votre entreprise, très bien payé.', a: 'obs', o: [
+    { t: 'Voir l’offre', f: () => { G.offer(1.8); return 'Offre ajoutée dans Mission'; } }, { t: 'La céder à un partenaire', f: (s, r, q, b) => { const n = Math.round(b * .4); s.money += n; return `+${fmt(n)}`; } }] },
+  pirates: { n: 'Attaque informatique', d: 'Des pirates tentent d’entrer dans la salle de contrôle.', a: 'internet', o: [
+    { t: 'Appeler des experts', C: .12, f: (s, r, q) => { const n = Math.round(3 + q * 3); s.sci += n; return `Attaque repoussée, et +${n} recherche`; } }, { t: 'Débrancher le réseau', f: s => (s.pad += 1, 'Rien n’est perdu, un jour de pause au pas de tir') }] },
+  tempete: { n: 'Tempête sur la côte', d: 'Des vagues de six mètres approchent de la plateforme.', a: 'atterr', ok: s => !!s.tech.recup, o: [
+    { t: 'Renforcer le quai', C: .1, f: () => 'Tout a tenu bon' }, { t: 'Fermer la base', f: s => (s.pad += 2, 'Pas de tir fermé 2 jours') }] },
+  tele: { n: 'Une émission en direct', d: 'Cinq millions de personnes vont regarder. Qui ira ?', a: 'tete0', o: [
+    { t: 'Vous', f: (s, r) => { const n = r < .7 ? 7 : -2; s.rep = Math.max(0, Math.min(100, s.rep + n)); return n > 0 ? 'Vous crevez l’écran : +7 réputation' : 'Un trou de mémoire : −2 réputation'; } }, { t: 'L’équipe de l’atelier', f: s => (s.rep = Math.min(100, s.rep + 4), 'Le public les adore : +4 réputation') }] },
+  prix: { n: 'Prix de l’innovation', d: 'Votre entreprise reçoit un grand prix, avec un chèque.', a: 'solaire', ok: s => Object.keys(s.tech).length > 3, o: [
+    { t: 'L’offrir à une école', f: s => (s.rep = Math.min(100, s.rep + 5), G.later('eleve', 34), '+5 points de réputation') }, { t: 'Garder le chèque', f: (s, r, q, b) => { const n = Math.round(b * .5); s.money += n; return `+${fmt(n)}`; } }] },
+  eleve: { seq: 1, n: 'Une élève a eu une idée', d: 'Grâce à votre don, elle a construit un moteur dans son garage. Il marche.', a: 'moteur', o: [
+    { t: 'L’embaucher cet été', f: (s, r, q) => { const n = Math.round(16 + q * 14); s.sci += n; return `Une future grande ingénieure : +${n} recherche`; } }, { t: 'Financer ses études', f: s => (s.rep = Math.min(100, s.rep + 8), '+8 points de réputation') }] },
+  chat: { n: 'Un chat dans l’atelier', d: 'Il dort dans une coiffe de satellite et refuse d’en sortir.', a: 'quai', ok: s => !s.cat, o: [
+    { t: 'L’adopter', f: s => (s.cat = 1, s.rep = Math.min(100, s.rep + 3), 'La base a sa mascotte : vous la verrez se promener') }, { t: 'Lui trouver une famille', f: s => (s.rep = Math.min(100, s.rep + 2), '+2 points de réputation') }] },
+  baleines: { n: 'Des baleines près de la barge', d: 'Une mère et son petit nagent dans la zone de retour des étages.', a: 'atterr', fx: 8, ok: s => !!s.tech.recup, o: [
+    { t: 'Leur laisser la place', f: s => (s.pad += 2, s.rep = Math.min(100, s.rep + 8), 'Tirs suspendus 2 jours, +8 réputation') }, { t: 'Les guider au large', f: s => (s.rep = Math.min(100, s.rep + 3), '+3 points de réputation') }] },
 };
-const EVENT_EVERY = 24, EVENT_LIFE = 10;
+// --- bourse : le cours d'une entreprise se calcule à partir du jour, il ne dépend d'aucun tirage ---
+const FIRMS = {
+  titane:  { n: 'Titanium Alpin', d: 'Métaux et coques', v: 900, vol: 1, y: .001, a: 'coque', perk: 'chantiers 5 % moins chers' },
+  helio:   { n: 'Hélio Énergie', d: 'Panneaux solaires', v: 2400, vol: .9, y: .001, a: 'panneau', perk: '+3 % de revenus des satellites' },
+  boreal:  { n: 'Boréal Robotique', d: 'Robots et capteurs', v: 6000, vol: 1.1, y: .0007, a: 'elec', perk: '+10 % de recherche par jour' },
+  nautile: { n: 'Nautile Assurances', d: 'Assurance des lancements', v: 14000, vol: .6, y: .0011, a: 'atterr', perk: 'assurance des tirs à moitié prix' },
+  quasar:  { n: 'Quasar Télécom', d: 'Réseaux et antennes', v: 30000, vol: .8, y: .0009, a: 'telecom', perk: 'frais d’entretien réduits de 10 %' },
+};
+const SEAT = 25, HOLD_MAX = 49, FLOAT_MAX = .49, TRADE = .02, DIVS = [{ n: 'Aucun', k: 0, c: 42 }, { n: 'Normal', k: .2, c: 54 }, { n: 'Généreux', k: .45, c: 68 }];
+const EVENT_EVERY = 16, EVENT_LIFE = 10;
 
 const G = {
   s: null, rnd: Math.random, say: () => {},
   fresh(mode = 'normal') {
     return { v: 1, mode, design: { ...DESIGN, n: 'Aigle' }, site: 'cap', sites: { cap: 1 }, sos: null, ach: {}, tuto: 0, ore: 0, rov: { n: 0, at: 0, cave: {}, ice: 0, best: {} }, exo: { a: 0, L: [], scan: 0, go: null }, staff: [], staffc: [], own: {}, bid: null, story: { k: '', next: 0, done: {} }, daily: null, seen: { moineau: 1 }, up: {}, su: {}, cine: 'long', day: 1, money: MODES[mode].cash, debt: 0, loans: {}, asks: {}, pat: {}, finds: [], deals: [],
-      parts: { moteur: 0, coque: 0, elec: 0, panneau: 0 }, shop: { moteur: 0, coque: 0, elec: 0, panneau: 0 }, auto: {}, bot: { keep: 10, on: {}, log: [] }, crew: [], cand: [], miss: [], tour: 2, sta: { m: {}, sup: 0 }, col: { dome: 0, serre: 0, energie: 0, usinem: 0, pop: 0 }, riv: null, ev: null, pref: { trip: 'tour', hand: false, mus: true, fx: true, voix: true }, brand: { n: 'Cap Orbite', skin: 0, acc: 0, logo: 0 }, gv: 2, sci: 0, rep: 50, fuel: { k: 25, m: 0 }, on: { k: true, m: true },
+      parts: { moteur: 0, coque: 0, elec: 0, panneau: 0 }, shop: { moteur: 0, coque: 0, elec: 0, panneau: 0 }, auto: {}, bot: { keep: 10, on: {}, log: [] }, crew: [], cand: [], miss: [], tour: 2, sta: { m: {}, sup: 0 }, col: { dome: 0, serre: 0, energie: 0, usinem: 0, pop: 0 }, riv: null, ev: null, evr: [], then: [], fx: null, bourse: { on: 0, fl: 0, px: 0, conf: 60, div: 1, h: [], goal: null, next: 0, hold: {}, sh: [], won: 0 }, pref: { trip: 'tour', hand: false, mus: true, fx: true, voix: true }, brand: { n: 'Cap Orbite', skin: 0, acc: 0, logo: 0 }, gv: 2, sci: 0, rep: 50, fuel: { k: 25, m: 0 }, on: { k: true, m: true },
       padb: 0, depot: 0, lvl: { usine: 0, labo: 0, pas: 0, pas2: 0, raffk: 0, cuvek: 0, raffm: 0, cuvem: 0, visite: 0 }, tech: {}, id: 10,
       lines: [{ k: 's', id: 'meteo', left: 3, tot: 6 }], rockets: [{ u: 1, id: 'moineau', fl: 0 }], fix: [], sats: {}, orbit: [],
       offers: [], jobs: [], goal: 0, wx: 'calme', pad: 0, load: { u: 1, sats: {}, ins: false },
@@ -446,7 +513,7 @@ const G = {
       if ((x.kind === 'cargo' || (x.kind === 'mod' && f !== 'coeur')) && !m.coeur && !s.load.sats.coeur) e.push('Lancez d’abord le module central de la station');
       if (x.kind === 'colon' && !s.st.sat.mars) e.push('Installez d’abord un habitat sur Mars');
     }
-    const value = list.reduce((a, [f, n]) => a + SATS[f].cost * n, 0) + R.cost, ins = Math.round(value * 1.2) / 10;
+    const value = list.reduce((a, [f, n]) => a + SATS[f].cost * n, 0) + R.cost, ins = Math.round(value * (this.seat('nautile') ? .6 : 1.2)) / 10;
     if (s.load.ins && s.money < ins) e.push('Pas assez d’argent pour l’assurance');
     const p = Math.max(.05, Math.min(.985, R.rel + this.mode().ok + this.lv(r.id, 'rel') * UPS.rel.v + (s.tech.avio ? .05 : 0) + (s.tech.moteurs ? .06 : 0) + Math.max(0, ...team.map(a => (a.r === 'pilote' ? a.lv * .01 : 0) + (talent(a) === 'calme' ? .02 : 0))) - (this.malus || 0) + this.skill('propu') + Math.min(.1, (s.st.fly[r.id] || 0) * .012) - (s.wx === 'vent' ? .08 : 0)));
     return { ok: !e.length, e, r, R, cap, mass, orb, list, p, ins, value, team };
@@ -516,17 +583,17 @@ const G = {
 
   // --- économie quotidienne ---
   rev(f) { const l = this.tier(f); return this.base(f) * (l ? 1 + CONST[l - 1][1] : 1); },
-  upkeep() { return (.05 + Object.values(this.s.lvl).reduce((a, b) => a + b, 0) * .06 + this.s.crew.length * .04 + this.s.staff.length * STAFF_PAY) * this.mode().up * (1 - this.skill('gestion')); },
+  upkeep() { return (.05 + Object.values(this.s.lvl).reduce((a, b) => a + b, 0) * .06 + this.s.crew.length * .04 + this.s.staff.length * STAFF_PAY) * this.mode().up * (1 - this.skill('gestion')) * (this.seat('quasar') ? .9 : 1); },
   // --- constellations : abonnements quotidiens, usure deux fois plus lente ---
   tier(f) { const k = NAMES[f] ? active(this.s, f) : 0; return CONST.filter(c => k >= c[0]).length; },
   base(f) { return SATS[f].rev * this.boost(f) * (1 + this.skill('logiciel')) * (f === 'internet' ? Math.min(2.5, 1 + .06 * active(this.s, 'internet')) : 1); },
   subs(f) { const l = this.tier(f); return l ? this.base(f) * active(this.s, f) * CONST[l - 1][1] : 0; },
-  satRev() { return this.s.orbit.reduce((a, o) => a + this.rev(o.f), 0); },
-  income() { return this.satRev() + this.royal() + this.val('visite') * this.spot().vis + this.staRev() + this.colRev() + this.ownRev(); },
-  net() { return this.income() - this.upkeep() - this.interest(); },
+  satRev() { return this.s.orbit.reduce((a, o) => a + this.rev(o.f), 0) * (this.seat('helio') ? 1.03 : 1); },
+  income() { return this.satRev() + this.royal() + this.val('visite') * this.spot().vis + this.staRev() + this.colRev() + this.ownRev() + this.divRev(); },
+  net() { return this.income() - this.upkeep() - this.interest() - this.payout(); },
   // tendance affichée : ateliers compris (leur argent bouge dans factory())
   trend() { return this.net() + this.partRev(); },
-  sciDay() { return this.val('labo') + this.s.orbit.reduce((a, o) => a + this.sciOf(o.f), 0) + this.staSci(); },
+  sciDay() { return (this.val('labo') + this.s.orbit.reduce((a, o) => a + this.sciOf(o.f), 0) + this.staSci()) * (this.seat('boreal') ? 1.1 : 1); },
   tick() {
     const s = this.s; s.day++;
     const net = this.net(); s.money += this.off ? Math.max(0, net) : net; s.sci += this.sciDay(); if (s.pad > 0) s.pad--; if (s.padb > 0) s.padb--; if (s.lvl.pas2 && s.pad > 0 && !s.padb) { s.padb = s.pad; s.pad = 0; }
@@ -575,7 +642,7 @@ const G = {
   load(o) {
     if (!o || o.v !== 1 || typeof o.money !== 'number' || !Array.isArray(o.orbit) || !o.lvl || !o.st) return false;
     const f = this.fresh(); this.why = undefined;
-    this.s = { ...f, ...o, lvl: { ...f.lvl, ...o.lvl }, st: { ...f.st, ...o.st }, fuel: { ...f.fuel, ...o.fuel }, col: { ...f.col, ...o.col }, sta: { ...f.sta, ...o.sta }, bot: { ...f.bot, ...o.bot }, parts: { ...f.parts, ...o.parts }, shop: { ...f.shop, ...o.shop }, pref: { ...f.pref, ...o.pref }, brand: { ...f.brand, ...o.brand }, design: { ...f.design, ...o.design }, sites: { ...f.sites, ...o.sites }, rov: { ...f.rov, ...o.rov }, exo: { ...f.exo, ...o.exo }, story: { ...f.story, ...o.story } };
+    this.s = { ...f, ...o, lvl: { ...f.lvl, ...o.lvl }, st: { ...f.st, ...o.st }, fuel: { ...f.fuel, ...o.fuel }, col: { ...f.col, ...o.col }, sta: { ...f.sta, ...o.sta }, bourse: { ...f.bourse, ...o.bourse }, bot: { ...f.bot, ...o.bot }, parts: { ...f.parts, ...o.parts }, shop: { ...f.shop, ...o.shop }, pref: { ...f.pref, ...o.pref }, brand: { ...f.brand, ...o.brand }, design: { ...f.design, ...o.design }, sites: { ...f.sites, ...o.sites }, rov: { ...f.rov, ...o.rov }, exo: { ...f.exo, ...o.exo }, story: { ...f.story, ...o.story } };
     if (o.tuto === undefined) this.s.tuto = -1; if (!o.ach) this.medals(true);
     // parties d'avant la 1.6 : la liste d'objectifs s'est allongée et la colonie n'existait pas
     if (!o.gv) { const old = GOALS.map((g, i) => g.neu ? -1 : i).filter(i => i >= 0); this.s.goal = o.goal < old.length ? old[o.goal] : GOALS.findIndex((g, i) => g.neu && i > old[old.length - 1]); this.s.gv = 2; if (!o.col) this.s.col.pop = 3 * (this.s.st.sat.mars || 0); }
@@ -591,7 +658,7 @@ Object.assign(G, {
   quote(k, id) {
     const x = (k === 'r' ? ROCKETS : SATS)[id], need = this.need(k, id), use = {}; let off = 0, got = 0, all = 0;
     for (const p in need) { use[p] = Math.min(need[p], Math.floor(this.s.parts[p] + 1e-9)); off += use[p] * PARTS[p].val; got += use[p]; all += need[p]; }
-    return { need, use, cost: Math.round((x.cost - Math.min(x.cost / 2, off)) * 10) / 10, days: Math.max(1, Math.round(x.days * (1 - .35 * got / all) * (1 - this.skill('atelier')))) };
+    return { need, use, cost: Math.round((x.cost - Math.min(x.cost / 2, off)) * (this.seat('titane') ? 9.5 : 10)) / 10, days: Math.max(1, Math.round(x.days * (1 - .35 * got / all) * (1 - this.skill('atelier')))) };
   },
   room(p) { return 10 + 15 * this.s.shop[p]; },
   shopUp(p) { const s = this.s, c = PARTS[p].c[s.shop[p]]; if (c === undefined || !this.pay(c)) return false; s.shop[p]++; return true; },
@@ -757,10 +824,13 @@ Object.assign(G, {
 
   // --- événements ---
   answer(k) {
-    const s = this.s, e = s.ev && EVENTS[s.ev.k], o = e && e.o[k]; if (!o || (o.c && !this.pay(this.evCost(o)))) return false;
-    s.ev = null; const m = o.f(s, this.rnd(), this.phase()); this.say(`${e.n} : ${m}`); return m;
+    const s = this.s, e = s.ev && EVENTS[s.ev.k], o = e && e.o[k]; if (!o || ((o.c || o.C) && !this.pay(this.evCost(o)))) return false;
+    s.ev = null; const m = o.f(s, this.rnd(), this.phase(), this.big()); this.say(`${e.n} : ${m}`); return m;
   },
-  evCost(o) { return o.c ? Math.round(o.c * (.4 + this.s.goal * .25) * 10) / 10 : 0; },
+  big() { return Math.round(Math.max(8, this.phase() * 6, Math.min(2500, this.trend() * 4))); }, // une « grosse somme » pour l'entreprise d'aujourd'hui
+  later(k, d) { this.s.then.push({ k, day: this.s.day + d }); }, // suite d'un choix, plusieurs semaines après
+  happen(k) { const s = this.s, e = EVENTS[k]; s.ev = { k, left: EVENT_LIFE }; s.evl = k; s.evr = [k, ...s.evr].slice(0, 12); if (e.on) e.on(s); if (e.fx && e.a !== 'moteur') s.wx = 'calme'; if (e.fx) s.fx = { k, end: s.day + e.fx }; this.say(`${e.n} : à vous de choisir`); },
+  evCost(o) { return o.C ? Math.max(1, Math.round(this.big() * o.C)) : o.c ? Math.round(o.c * (.4 + this.s.goal * .25) * 10) / 10 : 0; },
   phase() { return 1 + Math.floor(this.s.goal / 2); },
 
   // --- minerais : le cours ondule, rien n'oblige à vendre tout de suite ---
@@ -923,14 +993,50 @@ Object.assign(G, {
     if (this.on()) { const b = s.sta.sup; s.sta.sup = Math.max(0, b - this.eat()); if (b > 20 && s.sta.sup <= 20) this.say('Station : plus que 20 jours de vivres'); if (!s.sta.sup) this.say('Station en sommeil : envoyez un ravitailleur'); }
     if (s.col.pop && s.day % 10 === 0 && s.col.pop < this.colCap()) s.col.pop = Math.min(this.colCap(), s.col.pop + 1 + Math.floor(s.col.pop * .08));
     const ore = s.orbit.reduce((a, o) => a + (SATS[o.f].ore || 0) * this.boost(o.f), 0); if (ore) { s.ore += ore; s.st.ore = (s.st.ore || 0) + ore; }
+    this.market(); if (s.fx && s.day >= s.fx.end) s.fx = null;
     if (this.off) return; // hors ligne : ni événement, ni appel à l'aide
     if (s.bid) { if (--s.bid.left <= 0) this.bidOut(); } else if (s.st.contracts >= 2 && s.day % 17 === 9) this.auction();
     if (!s.story.k && s.day >= s.story.next) { const k = Object.keys(STORIES).find(k => !s.story.done[k] && STORIES[k].when(s)); if (k) { s.story.k = k; this.say(`Une histoire commence : ${STORIES[k].n}`); } }
     if (s.sos) { if (--s.sos.left <= 0) { s.sos = null; this.say('Une autre agence a répondu à l’appel à l’aide'); } }
     else if (s.tech.equipage && s.st.sat.capsule && s.day % SOS_EVERY === 31) { const k = this.rnd() < .5 ? 'panne' : 'fuite'; s.sos = { k, left: SOS_LIFE, pay: Math.round((SOS[k].m + this.phase() * 14) * this.mode().pay) }; this.say(`${SOS[k].n} : voyez Mission`); }
     if (s.ev) { if (--s.ev.left <= 0) this.answer(EVENTS[s.ev.k].o.length - 1); }
-    else if (s.day % EVENT_EVERY === 18) { const L = Object.keys(EVENTS).filter(k => k !== s.evl && (!EVENTS[k].ok || EVENTS[k].ok(s))); const k = L[Math.floor(this.rnd() * L.length)]; s.ev = { k, left: EVENT_LIFE }; s.evl = k; this.say(`${EVENTS[k].n} : à vous de choisir`); }
+    else { const q = s.then.findIndex(x => x.day <= s.day); if (q >= 0) this.happen(s.then.splice(q, 1)[0].k);
+      else if (s.day % EVENT_EVERY === 10) { const L = Object.keys(EVENTS).filter(k => !EVENTS[k].seq && k !== s.evl && (!EVENTS[k].ok || EVENTS[k].ok(s))), N = L.filter(k => !s.evr.includes(k)), P = N.length ? N : L; this.happen(P[Math.floor(this.rnd() * P.length) % P.length]); } }
+    if (s.ev && s.bot.on.ev) { const o = EVENTS[s.ev.k].o, n = o.length - 1, k = ['soleil', 'debris', 'fuite'].includes(s.ev.k) && s.money >= this.evCost(o[0]) ? 0 : n, e = EVENTS[s.ev.k].n, m = this.answer(k); if (m) this.note(`${e} : ${m}`); }
   },
 });
+Object.assign(G, {
+  // --- bourse ---
+  chance3(k, d) { const x = Math.sin(d * 127.1 + k * 311.7) * 43758.5453; return x - Math.floor(x); },
+  wave(k, d) { let a = 0; for (const [z, w] of [[46, .3], [13, .16], [4, .07]]) { const q = d / z, i = Math.floor(q), f = q - i, e = f * f * (3 - 2 * f); a += (this.chance3(k * 7 + z, i) * (1 - e) + this.chance3(k * 7 + z, i + 1) * e - .5) * 2 * w; } return a; },
+  shocks(k, d) { return this.s.bourse.sh.reduce((a, x) => d >= x.d && (x.k === k || x.k === '*') ? a + x.x * Math.exp(-(d - x.d) / 40) : a, 0); },
+  shock(k, x) { const b = this.s.bourse; b.sh = [...b.sh, { k, x, d: this.s.day }].slice(-10); },
+  faith(n) { const b = this.s.bourse; b.conf = Math.max(5, Math.min(100, b.conf + n)); },
+  listed() { return [...Object.keys(FIRMS), ...RIVALS.map((x, i) => 'r' + i).filter((k, i) => !this.s.own[i])]; },
+  firm(k) { if (FIRMS[k]) return FIRMS[k]; const i = +k[1], x = RIVALS[i]; return { n: x.n, d: 'Votre rival', v: this.price(i), vol: 1.1, y: .0012, riv: i }; },
+  quoteOf(k, d = this.s.day) { const x = this.firm(k), i = [...k].reduce((a, c) => a * 31 + c.charCodeAt(0) & 65535, 7); return x.v * Math.max(.3, 1 + this.wave(i, d) * x.vol + this.shocks(k, d)); },
+  past(k, n = 60) { const d = this.s.day, L = []; for (let i = n; i >= 0; i--) L.push(this.quoteOf(k, d - i)); return L; },
+  traded() { const b = this.s.bourse; return !!b.on || Object.keys(b.hold).length > 0; },
+  seat(k) { const h = this.s.bourse.hold[k]; return !!h && h.n >= SEAT; },
+  room2(k) { const h = this.s.bourse.hold[k]; return (FIRMS[k] ? HOLD_MAX : 51) - (h ? h.n : 0); },
+  buyStock(k, n) { const s = this.s, H = s.bourse.hold; if (!this.listed().includes(k)) return false; n = Math.min(n, this.room2(k)); const c = this.quoteOf(k) * n / 100 * (1 + TRADE); if (n <= 0 || !this.pay(c)) return false; const h = H[k] = H[k] || { n: 0, c: 0 }; h.n += n; h.c += c; return c; },
+  sellStock(k, n) { const s = this.s, H = s.bourse.hold, h = H[k]; if (!h) return false; n = Math.min(n, h.n); const m = this.quoteOf(k) * n / 100 * (1 - TRADE); s.money += m; h.c *= 1 - n / h.n; h.n -= n; if (h.n < .01) delete H[k]; return m; },
+  control(i) { const s = this.s, k = 'r' + i, h = s.bourse.hold[k]; if (!h || h.n < 51 || s.own[i]) return false; const c = this.price(i); s.own[i] = { d: s.day, rev: Math.round(c * .5) / 100 }; delete s.bourse.hold[k]; if (s.bid && s.bid.riv === i) s.bid = null; return true; },
+  divRev() { const H = this.s.bourse.hold; let a = 0; for (const k in H) { const x = this.firm(k); a += x.v * H[k].n / 100 * x.y; } return a; },
+  payout() { const b = this.s.bourse; return b.on ? Math.max(0, this.income() - this.upkeep()) * b.fl * DIVS[b.div].k : 0; },
+  worth() { return 60 + Math.max(0, this.s.money) * .1 + Math.max(0, this.income() - this.upkeep()) * 120 + this.score() * .6; }, // valeur de fond de l'entreprise
+  fair() { const b = this.s.bourse; return this.worth() * (.6 + b.conf / 125) * Math.max(.4, 1 + this.wave(977, this.s.day) * .5 + this.shocks('moi', this.s.day)); },
+  canList() { return this.s.st.ok >= 5 && this.s.st.contracts >= 3; },
+  list() { const s = this.s, b = s.bourse; if (b.on || !this.canList()) return false; b.conf = 60; b.on = s.day; b.px = this.fair(); b.h = [b.px]; b.snap = [s.st.ok, s.st.launch, s.st.contracts]; b.next = s.day + 8; b.fl = 0; return this.issue(.1); },
+  issue(n) { const s = this.s, b = s.bourse; n = Math.min(n, FLOAT_MAX - b.fl); if (!b.on || n < .001) return false; const m = b.px * (1 - n * .15) * n * (1 - TRADE); b.fl = Math.round((b.fl + n) * 1000) / 1000; b.px *= 1 - n * .3; s.money += m; return m; },
+  recall(n) { const b = this.s.bourse; n = Math.min(n, b.fl); const c = b.px * (1 + n * .125) * n * (1 + TRADE); if (!b.on || n < .001 || !this.pay(c)) return false; b.fl = Math.round((b.fl - n) * 1000) / 1000; b.px *= 1 + n * .25; return c; },
+  market() { // chaque jour : confiance, cours et objectif des actionnaires
+    const s = this.s, b = s.bourse; b.sh = b.sh.filter(x => s.day - x.d < 260); if (!b.on) return; const now = [s.st.ok, s.st.launch, s.st.contracts], [a, l, c] = now.map((x, i) => x - (b.snap || now)[i]); b.snap = now;
+    this.faith(a * 1.2 - (l - a) * 5 + c * .8 + (DIVS[b.div].c - b.conf) * .02); b.px += (this.fair() - b.px) * .16; b.h = [...b.h, Math.round(b.px * 10) / 10].slice(-91);
+    if (this.off) return; const g = b.goal; if (g) { const p = this.goalGot(); if (p >= g.n) { s.money += g.m; b.won++; b.goal = null; b.next = s.day + 25; this.faith(12); this.say(`Actionnaires ravis : prime de ${fmt(g.m)}`); } else if (--g.left <= 0) { b.goal = null; b.next = s.day + 25; this.faith(-8); this.say('Objectif des actionnaires manqué : la confiance baisse un peu'); } }
+    else if (s.day >= b.next) { const k = ['ok', 'contracts'][s.day % 2], n = (k === 'ok' ? 4 : 2) + s.day % 3; b.goal = { k, n, t0: s.st[k], left: 60, m: Math.round(this.big() * .8) }; this.say('Les actionnaires fixent un nouvel objectif : voyez Base > Bourse'); }
+  },
+  goalGot() { const s = this.s, g = s.bourse.goal; return g ? s.st[g.k] - g.t0 : 0; },
+});
 function fmt(x) { const a = Math.abs(x); return x.toLocaleString('fr-FR', { minimumFractionDigits: 0, maximumFractionDigits: a >= 100 ? 0 : a < 1 ? 2 : 1 }) + ' M$'; }
-if (typeof module !== 'undefined') module.exports = { FAULTS, DEPOT, STORIES, DAILY, LANDS, DOMAINS, TALENTS, CORE, MODS, SW, SH, mor, FAR, PLANS, MODES, SITES, SOS, ACHS, BOT, KEEP, PARTS, COL, EVENTS, CONST, UPS, LOANS, G, SATS, ROCKETS, TECHS, BUILD, GOALS, FUEL, ORBITS };
+if (typeof module !== 'undefined') module.exports = { FIRMS, DIVS, FAULTS, DEPOT, STORIES, DAILY, LANDS, DOMAINS, TALENTS, CORE, MODS, SW, SH, mor, FAR, PLANS, MODES, SITES, SOS, ACHS, BOT, KEEP, PARTS, COL, EVENTS, CONST, UPS, LOANS, G, SATS, ROCKETS, TECHS, BUILD, GOALS, FUEL, ORBITS };
