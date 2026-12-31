@@ -50,6 +50,7 @@ def mat(name):
     elif kind == 'suie':  # traces de rentrée : sombre en bas, transparent en haut
         M = N(name, color=(.02, .018, .016), rough=.8); uv = M.n('TexCoord'); se = M.n('SeparateXYZ'); no = M.n('TexNoise', Scale=6.0, Detail=5.0); ma = M.n('MapRange'); ma.inputs[1].default_value = 1; ma.inputs[2].default_value = 0; ma.inputs[4].default_value = .8; mu = M.n('Math', operation='MULTIPLY'); M.l(uv.outputs['UV'], se.inputs[0]); M.l(se.outputs[1], ma.inputs[0]); M.l(uv.outputs['Object'], no.inputs['Vector']); M.l(ma.outputs[0], mu.inputs[0]); M.l(no.outputs[0], mu.inputs[1]); M.l(mu.outputs[0], M.b.inputs['Alpha'])
     elif kind == 'verre': M = N(name, color=(.02, .035, .045), rough=.04, coat=1.0, metal=.2)
+    elif kind == 'vitre': M = N(name, color=(.07, .2, .28), rough=.14, coat=1.0, metal=.55)
     elif kind == 'visiere': M = N(name, color=(1, .56, .16), rough=.07, metal=1.0, coat=1.0)
     elif kind == 'bulle': M = N(name, color=(.85, .95, 1), rough=.03, alpha=.16, coat=1.0)
     elif kind == 'plante':

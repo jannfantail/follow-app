@@ -272,6 +272,7 @@ const ACHS = {
   secours: ['Ange gardien', 'Réussir un sauvetage', s => (s.st.sos || 0) > 0], secours5: ['Service d’urgence', 'Réussir 5 sauvetages', s => (s.st.sos || 0) >= 5], lune: ['Poussière grise', 'Se poser sur la Lune', s => (s.st.sat.lune || 0) + (s.st.sat.atterr || 0) > 0], mars: ['Planète rouge', 'Se poser sur Mars', s => (s.st.sat.mars || 0) > 0],
   ville: ['Maire de Mars', 'Loger 100 personnes sur Mars', s => s.col.pop >= 100], mine: ['Chercheur d’or', 'Extraire 100 t de minerais', s => (s.st.ore || 0) >= 100], jup: ['Grand voyage', 'Atteindre Jupiter', s => (s.st.sat.sonde || 0) > 0], sat: ['Seigneur des anneaux', 'Atteindre Saturne', s => (s.st.sat.anneau || 0) > 0],
   perso: ['Ingénieur en chef', 'Faire voler votre propre fusée', s => (s.st.fly.perso || 0) > 0], voyage: ['Quatre horizons', 'Posséder les quatre bases', s => Object.keys(s.sites).length > 3], savant: ['Tout savoir', 'Finir toutes les recherches', s => Object.keys(TECHS).every(t => s.tech[t])],
+  cite: ['Première pierre', 'Finir un chantier de la Cité', s => s.city.n > 0], spire: ['Skyline', 'Construire la Spire', s => s.city.n > 9], fete: ['Jour spécial', 'Fêter une vraie date de l’espace', s => !!s.fete],
   carriere: ['Seconde vie', 'Commencer une nouvelle carrière', s => s.leg.n > 0], epreuve: ['Sans filet', 'Réussir le défi d’une nouvelle carrière', s => s.leg.c > 0], semaine: ['Main sûre', 'Obtenir 3 étoiles au défi de la semaine', s => s.week.t > 2],
   campus: ['Grand public', 'Ouvrir les huit bâtiments du site de visite', s => Object.keys(s.camp.g).length > 7], duel: ['Beau joueur', 'Gagner 3 défis contre un rival', s => s.boss.won > 2], pacte: ['Main tendue', 'Signer 3 alliances', s => s.boss.pacts > 2],
   pilote: ['Pilote d’essai', 'Obtenir 3 étoiles dans une mission à piloter', s => Object.values(s.pil).some(p => p.st > 2)], pilotes: ['As des trois mondes', 'Obtenir 3 étoiles sur la Lune, Vénus et Titan', s => Object.values(s.pil).filter(p => p.st > 2).length > 2],
@@ -352,6 +353,25 @@ const COL = {
   usinem:  { n: 'Usine de carburant martien', v: [0, 10, 20, 35], c: [80, 160, 300], u: '% de revenus en plus' },
 };
 // --- rivaux ---
+// --- la Cité : une ville en temps réel. [image, nom, minutes réelles, M$, recherche, M$ par jour, habitants, texte] ---
+const CITY = [
+  ['vqt', 'Quartier des équipes', 10, 60, 10, 1, 800, 'Les premières maisons, pour ceux qui construisent vos fusées.'],
+  ['cjardin', 'Grand parc', 30, 120, 25, 2, 400, 'Des arbres et un bassin au milieu de la ville.'],
+  ['vgare', 'Gare à sustentation', 60, 260, 50, 3, 1200, 'Un train sans roues relie la ville à la base.'],
+  ['vhab', 'Tours jumelles', 120, 500, 100, 5, 4500, 'Deux tours d’habitation aux toits plantés.'],
+  ['vfus', 'Centrale à fusion', 240, 1200, 200, 8, 1500, 'Un petit soleil éclaire toute la ville.'],
+  ['vuni', 'Université de l’espace', 360, 2500, 400, 11, 5000, 'Ses chercheurs ajoutent 5 points de recherche par jour.'],
+  ['vserre', 'Serres verticales', 480, 5000, 800, 15, 2500, 'Six étages de jardins nourrissent les habitants.'],
+  ['vaff', 'Quartier d’affaires', 600, 9000, 1500, 20, 9000, 'Trois tours vrillées pour vos partenaires.'],
+  ['vnav', 'Astroport', 720, 15000, 2500, 27, 4000, 'Des navettes partent toute la journée.'],
+  ['vspire', 'La Spire', 1440, 30000, 5000, 38, 16000, 'L’aiguille qui domine la ville et se voit depuis le pas de tir.'],
+];
+// --- les vraies dates de l'espace : mois-jour ---
+const FETES = {
+  '12-31': ['Réveillon', 'La ville tire ses feux pour la dernière nuit de l’année.'], '01-01': ['Nouvel An', 'Bonne année à toute l’équipe !'], '02-20': ['John Glenn', 'En 1962, premier Américain en orbite autour de la Terre.'],
+  '04-12': ['Jour de Gagarine', 'En 1961, un humain part dans l’espace pour la première fois.'], '06-16': ['Valentina Terechkova', 'En 1963, première femme dans l’espace.'], '07-20': ['Premiers pas sur la Lune', 'En 1969, deux humains marchent sur la Lune.'],
+  '10-04': ['Spoutnik', 'En 1957, le premier satellite fait bip autour de la Terre.'], '11-12': ['Philae', 'En 2014, un petit robot se pose sur une comète.'], '12-21': ['Premier retour', 'En 2015, un premier étage revient se poser debout après un tir en orbite.'], '12-25': ['Noël', 'Un œil géant est parti observer l’univers le 25 décembre 2021.'],
+};
 // --- nouvelle carrière : un handicap choisi, un bonus gardé pour toujours ---
 const TRIALS = {
   '': { n: 'Sans défi', d: 'Seulement le bonus de carrière' }, pret: { n: 'Sans prêt', d: 'Aucune banque ne vous suit' }, vert: { n: 'Tout réutilisable', d: 'Un étage raté à l’atterrissage coûte la moitié du prix de la fusée' },
@@ -468,7 +488,7 @@ const EVENT_EVERY = 16, EVENT_LIFE = 10;
 const G = {
   s: null, rnd: Math.random, say: () => {},
   fresh(mode = 'normal') {
-    return { v: 1, mode, design: { ...DESIGN, n: 'Aigle' }, site: 'cap', sites: { cap: 1 }, sos: null, ach: {}, tuto: 0, ore: 0, rov: { n: 0, at: 0, cave: {}, ice: 0, best: {} }, pil: {}, leg: { n: 0, c: 0, ch: '', ok: 0 }, week: { k: 0, best: 0, t: 0 }, camp: { g: {} }, boss: { rel: [0, 0, 0], ask: null, duel: null, ally: null, next: 0, inv: [0, 0, 0], won: 0, pacts: 0 }, exo: { a: 0, L: [], scan: 0, go: null }, staff: [], staffc: [], own: {}, bid: null, story: { k: '', next: 0, done: {} }, daily: null, seen: { moineau: 1 }, up: {}, su: {}, cine: 'long', day: 1, money: MODES[mode].cash, debt: 0, loans: {}, asks: {}, pat: {}, finds: [], deals: [],
+    return { v: 1, mode, design: { ...DESIGN, n: 'Aigle' }, site: 'cap', sites: { cap: 1 }, sos: null, ach: {}, tuto: 0, ore: 0, rov: { n: 0, at: 0, cave: {}, ice: 0, best: {} }, pil: {}, city: { n: 0, end: 0, dur: 0, fast: 0, pop: 0, at: 0 }, fete: '', leg: { n: 0, c: 0, ch: '', ok: 0 }, week: { k: 0, best: 0, t: 0 }, camp: { g: {} }, boss: { rel: [0, 0, 0], ask: null, duel: null, ally: null, next: 0, inv: [0, 0, 0], won: 0, pacts: 0 }, exo: { a: 0, L: [], scan: 0, go: null }, staff: [], staffc: [], own: {}, bid: null, story: { k: '', next: 0, done: {} }, daily: null, seen: { moineau: 1 }, up: {}, su: {}, cine: 'long', day: 1, money: MODES[mode].cash, debt: 0, loans: {}, asks: {}, pat: {}, finds: [], deals: [],
       parts: { moteur: 0, coque: 0, elec: 0, panneau: 0 }, shop: { moteur: 0, coque: 0, elec: 0, panneau: 0 }, auto: {}, bot: { keep: 10, on: {}, log: [] }, crew: [], cand: [], miss: [], tour: 2, sta: { m: {}, sup: 0 }, col: { dome: 0, serre: 0, energie: 0, usinem: 0, pop: 0 }, riv: null, ev: null, evr: [], then: [], fx: null, inf: {}, gp: {}, bourse: { on: 0, fl: 0, px: 0, conf: 60, div: 1, h: [], goal: null, next: 0, hold: {}, sh: [], won: 0 }, pref: { trip: 'tour', hand: false, mus: true, fx: true, voix: true }, brand: { n: 'Cap Orbite', skin: 0, acc: 0, logo: 0 }, gv: 2, sci: 0, rep: 50, fuel: { k: 25, m: 0 }, on: { k: true, m: true },
       padb: 0, depot: 0, lvl: { usine: 0, labo: 0, pas: 0, pas2: 0, raffk: 0, cuvek: 0, raffm: 0, cuvem: 0, visite: 0 }, tech: {}, id: 10,
       lines: [{ k: 's', id: 'meteo', left: 3, tot: 6 }], rockets: [{ u: 1, id: 'moineau', fl: 0 }], fix: [], sats: {}, orbit: [],
@@ -668,11 +688,11 @@ const G = {
   base(f) { const T = this.s.tech; return SATS[f].rev * (T.sol1 ? 1.1 : 1) * (T.sol3 && f === 'centrale' ? 1.5 : 1) * (T.nuc2 && DEEP.includes(SATS[f].o) ? 1.5 : 1) * this.more('sol') * this.boost(f) * (1 + this.skill('logiciel')) * (1 + .1 * this.stars(f)) * (f === 'internet' ? Math.min(2.5, 1 + .06 * active(this.s, 'internet')) : 1); },
   subs(f) { const l = this.tier(f); return l ? this.base(f) * active(this.s, f) * CONST[l - 1][1] : 0; },
   satRev() { return this.s.orbit.reduce((a, o) => a + this.rev(o.f), 0) * (this.seat('helio') ? 1.03 : 1) * (this.pact(1) ? 1.08 : 1) * this.legacy(); },
-  income() { return this.satRev() + this.royal() + this.val('visite') * this.spot().vis + this.staRev() + this.colRev() + this.ownRev() + this.divRev() + this.projRev() + this.campRev() + (this.s.tech.nuc5 ? 80 : 0); },
+  income() { return this.satRev() + this.royal() + this.val('visite') * this.spot().vis + this.staRev() + this.colRev() + this.ownRev() + this.divRev() + this.projRev() + this.campRev() + this.cityRev() + (this.s.tech.nuc5 ? 80 : 0); },
   net() { return this.income() - this.upkeep() - this.interest() - this.payout(); },
   // tendance affichée : ateliers compris (leur argent bouge dans factory())
   trend() { return this.net() + this.partRev(); },
-  sciDay() { return (this.val('labo') + this.s.orbit.reduce((a, o) => a + this.sciOf(o.f), 0) + this.staSci()) * (this.seat('boreal') ? 1.1 : 1) * (this.pact(2) ? 1.15 : 1) * (this.s.tech.ia5 ? 1.25 : 1) * this.more('ia') + this.projSci(); },
+  sciDay() { return (this.s.city.n > 5 ? 5 : 0) + (this.val('labo') + this.s.orbit.reduce((a, o) => a + this.sciOf(o.f), 0) + this.staSci()) * (this.seat('boreal') ? 1.1 : 1) * (this.pact(2) ? 1.15 : 1) * (this.s.tech.ia5 ? 1.25 : 1) * this.more('ia') + this.projSci(); },
   tick() {
     const s = this.s; s.day++;
     const net = this.net(); s.money += this.off ? Math.max(0, net) : net; s.sci += this.sciDay(); if (s.pad > 0) s.pad--; if (s.padb > 0) s.padb--; if (s.lvl.pas2 && s.pad > 0 && !s.padb) { s.padb = s.pad; s.pad = 0; }
@@ -1010,6 +1030,25 @@ Object.assign(G, {
     const sci = 20 + 30 * n, m = Math.round(this.big() * .08 * (n + 1)); p.n++; p.at = s.day + PILOT_WAIT; s.sci += sci; s.money += m; out.push(`+${fmt(m)} et +${sci} recherche`);
     if (n > p.st) { p.st = n; out.push(`${n} étoile${n > 1 ? 's' : ''} : +${n * 10} % de revenus ici, pour toujours`); } if (v > p.best) { if (p.best && P.m) out.push(`Nouveau record : ${v} ${P.m}`); p.best = v; } return { n, out };
   },
+  // --- la Cité : tout y suit la vraie heure, jeu ouvert, en pause ou fermé ---
+  cityOpen() { return this.s.st.ok > 1 || this.s.city.n > 0; },
+  quarter(i) { const k = i - CITY.length; return k < 0 ? CITY[i] : [k % 2 ? 'vaff' : 'vhab', `Nouveau quartier n° ${k + 1}`, 720, Math.round(20000 * (1 + .35 * k)), Math.round(3000 * (1 + .2 * k)), 25, 6000, 'La ville s’étend vers les collines.']; },
+  cityCap() { let a = 0; for (let i = 0; i < this.s.city.n; i++) a += this.quarter(i)[6]; return a; },
+  cityRev() { const s = this.s, cap = this.cityCap(); if (!cap) return 0; let a = 0; for (let i = 0; i < s.city.n; i++) a += this.quarter(i)[5]; return a * (.4 + .6 * Math.min(1, s.city.pop / cap)); },
+  cityLeft(now = Date.now()) { const c = this.s.city; return c.end ? Math.max(0, Math.min(c.dur, c.end - now)) : 0; }, // en millisecondes
+  cityDone(now) { const c = this.s.city; return c.end ? 1 - this.cityLeft(now) / c.dur : 0; },
+  cityGo(now = Date.now()) { const s = this.s, c = s.city, q = this.quarter(c.n); if (!this.cityOpen() || c.end || s.sci < q[4] || !this.pay(q[3])) return false; s.sci -= q[4]; c.dur = q[2] * 6e4; c.end = now + c.dur; c.fast = 0; return true; },
+  cityFast(now = Date.now()) { const c = this.s.city, L = this.cityLeft(now), p = this.cityDone(now); if (!c.end || c.fast || L < 6e4 || !this.pay(Math.round(this.quarter(c.n)[3] * .4))) return false; c.fast = 1; c.dur = L / 2 / (1 - p); c.end = now + L / 2; return true; }, // équipe de nuit : la moitié du temps qui reste
+  cityTick(now = Date.now()) { // renvoie le numéro du chantier qui vient de finir
+    const c = this.s.city; let out = null; const grow = to => { const dt = Math.max(0, to - (c.at || to)), cap = this.cityCap(); c.pop += (cap - c.pop) * (1 - Math.exp(-dt / 216e5)); c.at = Math.max(to, c.at > now ? 0 : c.at); };
+    if (c.end && c.end - now > c.dur) c.end = now + c.dur; // horloge du téléphone reculée
+    if (c.end && now >= c.end) { grow(c.end); c.end = 0; c.fast = 0; out = c.n++; } grow(now); return out;
+  },
+  fete(d = new Date()) { const z = n => String(n).padStart(2, '0'), f = FETES[`${z(d.getMonth() + 1)}-${z(d.getDate())}`]; return f ? { n: f[0], d: f[1], ok: this.s.fete === this.iso(d) } : null; },
+  feteGift(d = new Date()) { const f = this.fete(d); if (!f || f.ok) return null; const m = Math.round(this.big() * .3); this.s.fete = this.iso(d); this.s.money += m; this.s.sci += 30; return { ...f, m, sci: 30 }; },
+
+  span(ms) { const m = Math.max(1, Math.ceil(ms / 6e4)), h = Math.floor(m / 60); return h ? `${h}\u00a0h${m % 60 ? ` ${String(m % 60).padStart(2, '0')}` : ''}` : `${m}\u00a0min`; },
+
   // --- nouvelle carrière ---
   trial(k) { const l = this.s.leg; return l.ch === k && !l.ok; },
   legacy() { const l = this.s.leg; return 1 + .25 * l.n + .1 * l.c; },
@@ -1067,6 +1106,7 @@ Object.assign(G, {
     if (s.ev) add('base:jeu', EVENTS[s.ev.k].a, EVENTS[s.ev.k].n, `Votre réponse est attendue sous ${s.ev.left} j`);
     if (s.sos) add('base:jeu', 'capsule', SOS[s.sos.k].n, `Appel au secours, il reste ${s.sos.left} j`);
     if (s.boss.ask) add('base:riv:ask', 'visage' + BOSS[s.boss.ask.r].f, `${BOSS[s.boss.ask.r].n} attend votre réponse`, { duel: 'Un défi', ally: 'Une alliance', raid: 'Un client disputé' }[s.boss.ask.k] + `, encore ${s.boss.ask.left}\u00a0j`);
+    { const f = this.fete(), q = this.quarter(s.city.n); if (f && !f.ok) add('base:jeu:fete', 'plein', `Aujourd’hui : ${f.n}`, 'Un cadeau vous attend dans Mission'); if (this.cityOpen() && !s.city.end && s.money >= q[3] && s.sci >= q[4]) add('base:cit', q[0], 'La Cité attend un chantier', `${q[1]}, ${this.span(q[2] * 6e4)}`); }
     if (s.money < 0) add('base:fin', 'telecom', 'La caisse est dans le rouge', 'Un prêt ou un brevet peut aider');
     if (s.story.k) add('base:jeu', 'mars', 'Une histoire vous attend', 'Un choix à faire dans Mission');
     if (s.bid) add('base:jeu', s.bid.f, 'Une enchère est ouverte', `${SATS[s.bid.f].n}, encore ${s.bid.left} j`);
@@ -1119,7 +1159,7 @@ Object.assign(G, {
   },
 
   // --- défi du jour (vraie date) ---
-  today() { const d = new Date(), z = n => String(n).padStart(2, '0'); return `${d.getFullYear()}-${z(d.getMonth() + 1)}-${z(d.getDate())}`; },
+  iso(d) { const z = n => String(n).padStart(2, '0'); return `${d.getFullYear()}-${z(d.getMonth() + 1)}-${z(d.getDate())}`; }, today() { return this.iso(new Date()); },
   daily() {
     const s = this.s, t = this.today(); let x = s.daily;
     if (!x || x.d !== t) {
@@ -1230,4 +1270,4 @@ Object.assign(G, {
   projSci() { return this.gain('oeil'); },
 });
 function fmt(x) { const a = Math.abs(x); return x.toLocaleString('fr-FR', { minimumFractionDigits: 0, maximumFractionDigits: a >= 100 ? 0 : a < 1 ? 2 : 1 }) + ' M$'; }
-if (typeof module !== 'undefined') module.exports = { TRIALS, WEEK, CAMPUS, BOSS, DUELS, PILOT, BRANCHES, PROJ, FIRMS, DIVS, FAULTS, DEPOT, STORIES, DAILY, LANDS, DOMAINS, TALENTS, CORE, MODS, SW, SH, mor, FAR, PLANS, MODES, SITES, SOS, ACHS, BOT, KEEP, PARTS, COL, EVENTS, CONST, UPS, LOANS, G, SATS, ROCKETS, TECHS, BUILD, GOALS, FUEL, ORBITS };
+if (typeof module !== 'undefined') module.exports = { CITY, FETES, TRIALS, WEEK, CAMPUS, BOSS, DUELS, PILOT, BRANCHES, PROJ, FIRMS, DIVS, FAULTS, DEPOT, STORIES, DAILY, LANDS, DOMAINS, TALENTS, CORE, MODS, SW, SH, mor, FAR, PLANS, MODES, SITES, SOS, ACHS, BOT, KEEP, PARTS, COL, EVENTS, CONST, UPS, LOANS, G, SATS, ROCKETS, TECHS, BUILD, GOALS, FUEL, ORBITS };
