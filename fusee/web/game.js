@@ -248,7 +248,9 @@ const MODES = {
   expert: { n: 'Expert', d: 'Contrats serrés, rivaux rapides. Le pilote automatique garde 30 % des contrats qu’il signe.', cash: 45, pay: .82, ok: -.04, up: 1.6, aid: .2, riv: 1.35, away: 90, bot: .7 },
 };
 const dec1 = x => x.toLocaleString('fr-FR', { maximumFractionDigits: 1 });
-const AWAY_MIN = 4; // hors ligne : un jour toutes les 4 minutes
+const AWAY_MIN = 4; // jeu fermé : un jour toutes les 4 minutes au plus vite
+// --- durée réelle d'un jour du jeu, en secondes ; le mode automatique ne travaille qu'à partir d'une heure ---
+const PACES = { 86400: '24 h', 43200: '12 h', 3600: '1 h', 60: '60 s', 5: '5 s' }, AUTO_PACE = 3600, REST = {};
 // --- bases de lancement : wx = seuils calme puis vent, far = charge hors orbite basse, vis = visites, back = récupération ---
 const SITES = {
   cap:     { n: 'Cap des Dunes', c: 0, d: 'Votre première base, au bord du désert.', wx: [.68, .9], far: 1, vis: 1, back: 0 },
@@ -489,7 +491,7 @@ const G = {
   s: null, rnd: Math.random, say: () => {},
   fresh(mode = 'normal') {
     return { v: 1, mode, design: { ...DESIGN, n: 'Aigle' }, site: 'cap', sites: { cap: 1 }, sos: null, ach: {}, tuto: 0, ore: 0, rov: { n: 0, at: 0, cave: {}, ice: 0, best: {} }, pil: {}, city: { n: 0, end: 0, dur: 0, fast: 0, pop: 0, at: 0 }, fete: '', leg: { n: 0, c: 0, ch: '', ok: 0 }, week: { k: 0, best: 0, t: 0 }, camp: { g: {} }, boss: { rel: [0, 0, 0], ask: null, duel: null, ally: null, next: 0, inv: [0, 0, 0], won: 0, pacts: 0 }, exo: { a: 0, L: [], scan: 0, go: null }, staff: [], staffc: [], own: {}, bid: null, story: { k: '', next: 0, done: {} }, daily: null, seen: { moineau: 1 }, up: {}, su: {}, cine: 'long', day: 1, money: MODES[mode].cash, debt: 0, loans: {}, asks: {}, pat: {}, finds: [], deals: [],
-      parts: { moteur: 0, coque: 0, elec: 0, panneau: 0 }, shop: { moteur: 0, coque: 0, elec: 0, panneau: 0 }, auto: {}, bot: { keep: 10, on: {}, log: [] }, crew: [], cand: [], miss: [], tour: 2, sta: { m: {}, sup: 0 }, col: { dome: 0, serre: 0, energie: 0, usinem: 0, pop: 0 }, riv: null, ev: null, evr: [], then: [], fx: null, inf: {}, gp: {}, bourse: { on: 0, fl: 0, px: 0, conf: 60, div: 1, h: [], goal: null, next: 0, hold: {}, sh: [], won: 0 }, pref: { trip: 'tour', hand: false, mus: true, fx: true, voix: true }, brand: { n: 'Cap Orbite', skin: 0, acc: 0, logo: 0 }, gv: 2, sci: 0, rep: 50, fuel: { k: 25, m: 0 }, on: { k: true, m: true },
+      parts: { moteur: 0, coque: 0, elec: 0, panneau: 0 }, shop: { moteur: 0, coque: 0, elec: 0, panneau: 0 }, auto: {}, bot: { keep: 10, on: {}, log: [] }, pace: 5, frac: 0, crew: [], cand: [], miss: [], tour: 2, sta: { m: {}, sup: 0 }, col: { dome: 0, serre: 0, energie: 0, usinem: 0, pop: 0 }, riv: null, ev: null, evr: [], then: [], fx: null, inf: {}, gp: {}, bourse: { on: 0, fl: 0, px: 0, conf: 60, div: 1, h: [], goal: null, next: 0, hold: {}, sh: [], won: 0 }, pref: { trip: 'tour', hand: false, mus: true, fx: true, voix: true }, brand: { n: 'Cap Orbite', skin: 0, acc: 0, logo: 0 }, gv: 2, sci: 0, rep: 50, fuel: { k: 25, m: 0 }, on: { k: true, m: true },
       padb: 0, depot: 0, lvl: { usine: 0, labo: 0, pas: 0, pas2: 0, raffk: 0, cuvek: 0, raffm: 0, cuvem: 0, visite: 0 }, tech: {}, id: 10,
       lines: [{ k: 's', id: 'meteo', left: 3, tot: 6 }], rockets: [{ u: 1, id: 'moineau', fl: 0 }], fix: [], sats: {}, orbit: [],
       offers: [], jobs: [], goal: 0, wx: 'calme', pad: 0, load: { u: 1, sats: {}, ins: false },
@@ -742,6 +744,7 @@ const G = {
     if (!o || o.v !== 1 || typeof o.money !== 'number' || !Array.isArray(o.orbit) || !o.lvl || !o.st) return false;
     const f = this.fresh(); this.why = undefined;
     this.s = { ...f, ...o, lvl: { ...f.lvl, ...o.lvl }, st: { ...f.st, ...o.st }, fuel: { ...f.fuel, ...o.fuel }, col: { ...f.col, ...o.col }, sta: { ...f.sta, ...o.sta }, bourse: { ...f.bourse, ...o.bourse }, boss: { ...f.boss, ...o.boss }, bot: { ...f.bot, ...o.bot }, parts: { ...f.parts, ...o.parts }, shop: { ...f.shop, ...o.shop }, pref: { ...f.pref, ...o.pref }, brand: { ...f.brand, ...o.brand }, design: { ...f.design, ...o.design }, sites: { ...f.sites, ...o.sites }, rov: { ...f.rov, ...o.rov }, exo: { ...f.exo, ...o.exo }, story: { ...f.story, ...o.story } };
+    if (!PACES[o.pace]) { this.s.pace = Object.values(this.s.bot.on).some(Boolean) || Object.values(this.s.auto || {}).some(n => n > 0) ? AUTO_PACE : 5; this.s.frac = 0; } // avant la 3.7 : qui se servait du mode automatique le garde
     if (o.tuto === undefined) this.s.tuto = -1; if (!o.ach) this.medals(true);
     // parties d'avant la 1.6 : la liste d'objectifs s'est allongée et la colonie n'existait pas
     if (!o.gv) { const old = GOALS.map((g, i) => g.neu ? -1 : i).filter(i => i >= 0); this.s.goal = o.goal < old.length ? old[o.goal] : GOALS.findIndex((g, i) => g.neu && i > old[old.length - 1]); this.s.gv = 2; if (!o.col) this.s.col.pop = 3 * (this.s.st.sat.mars || 0); }
@@ -772,36 +775,39 @@ Object.assign(G, {
   target(k, id) { const s = this.s, n = Math.min(AUTO_MAX, Number(s.auto[k + ':' + id]) || 0), x = k === 's' && SATS[id]; return x && x.max ? Math.min(n, x.max - this.placed(id)) : n; },
   aim(k, id, d) { const s = this.s, a = this.target(k, id), n = d > 0 && !a ? Math.max(1, Math.min(AUTO_MAX, this.stock(k, id) + 1)) : a + d; s.auto[k + ':' + id] = Math.max(0, Math.min(AUTO_MAX, n)); this.series(); },
   wants() { // à fabriquer : contrats et missions automatiques d'abord, puis ce qui manque le plus
-    const s = this.s, on = s.bot.on, L = [], due = this.due(), fly = this.demands().map(d => d.f);
+    const s = this.s, on = this.rules(), L = [], due = this.due(), fly = this.demands().map(d => d.f);
     if (on.jobs) for (const f in due) { fly.push(f); if (this.stock('s', f) < due[f]) L.push(['s', f, -2]); }
     for (const f of ['cargo', 'capsule']) if (this.calls(f)) { fly.push(f); if (!this.stock('s', f)) L.push(['s', f, -2]); }
     for (const f of new Set(fly)) if (!Object.keys(ROCKETS).some(r => this.lifts(r, f) && this.stock('r', r))) { const r = this.carrier(f); if (r) L.push(['r', r, -1]); }
     for (const a in s.auto) { const [k, id] = a.split(':'), x = (k === 'r' ? ROCKETS : SATS)[id], n = this.target(k, id), c = this.stock(k, id); if (x && this.has(x) && c < n) L.push([k, id, c / n]); }
     return L.sort((a, b) => a[2] - b[2]);
   },
-  series() { // remplit les chantiers libres sans entamer la réserve d'argent
+  series() { if (!this.auto()) return; // remplit les chantiers libres sans entamer la réserve d'argent
     for (let go = true; go && this.s.lines.length < this.val('usine');) go = this.wants().some(([k, id]) => this.can(this.quote(k, id).cost) && this.make(k, id) && this.note(`${(k === 'r' ? ROCKETS : SATS)[id].n} mis en chantier`));
   },
   autoState(k, id) {
     const s = this.s, n = this.target(k, id), l = s.lines.find(l => l.k === k && l.id === id), q = this.quote(k, id).cost;
-    if (l) return ['ok', `En chantier, prêt dans ${l.left} j`]; if (!n) return ['', 'Arrêtée'];
+    if (l) return ['ok', `En chantier, prêt dans ${l.left} j`]; if (!n) return ['', 'Arrêtée']; if (!this.auto()) return ['wait', 'Attend la vitesse 1 h, 12 h ou 24 h'];
     if (this.stock(k, id) >= n) return ['ok', 'Réserve complète'];
     if (s.lines.length >= this.val('usine')) return ['wait', 'Attend un chantier libre'];
     return this.can(q) ? ['ok', 'Démarre demain'] : ['wait', `Attend ${fmt(q + s.bot.keep)} en caisse`];
   },
 
   // --- pilote automatique : s.bot = { keep: réserve d'argent intouchable, on: règles actives, log: journal } ---
+  auto() { return this.s.pace >= AUTO_PACE; }, // le mode automatique a-t-il le droit de travailler ?
+  rules() { return this.auto() ? this.s.bot.on : REST; },
+  dayMin() { return Math.max(AWAY_MIN, this.s.pace / 60); }, // minutes réelles par jour, jeu fermé
   can(c) { return this.s.money - c >= this.s.bot.keep; },
   note(x) { const l = this.s.bot.log; l.unshift({ d: this.s.day, t: x }); l.length = Math.min(l.length, 12); return true; },
   due() { const d = {}; for (const j of this.s.jobs) d[j.f] = (d[j.f] || 0) + 1; return d; },
   lifts(r, f) { const R = ROCKETS[r]; return this.has(R) && this.reach(r, SATS[f].o) >= SATS[f].t && this.val(FUEL[R.fuel].cuve) >= R.t; },
   carrier(f) { return Object.keys(ROCKETS).filter(r => this.lifts(r, f)).sort((a, b) => ROCKETS[a].cost - ROCKETS[b].cost)[0]; },
   calls(f) { // missions régulières demandées par les règles
-    const s = this.s, on = s.bot.on; if (!this.has(SATS[f])) return false;
+    const s = this.s, on = this.rules(); if (!this.has(SATS[f])) return false;
     return f === 'plein' ? !!on.own && s.depot < DEPOT : f === 'cargo' ? !!on.supply && !!s.sta.m.coeur && s.sta.sup < 45 : !!on.tour && s.tour >= 2 && this.free().length > 0;
   },
   demands() { // charges prêtes que les règles veulent lancer, par priorité
-    const s = this.s, on = s.bot.on, due = this.due(), L = [], h = f => s.sats[f] || 0;
+    const s = this.s, on = this.rules(), due = this.due(), L = [], h = f => s.sats[f] || 0;
     if (on.fly) for (const j of [...s.jobs].sort((a, b) => a.left - b.left)) if (h(j.f) && !L.some(d => d.f === j.f)) L.push({ f: j.f, n: Math.min(h(j.f), due[j.f]), left: j.left });
     for (const f of ['cargo', 'capsule', 'plein']) if (h(f) && this.calls(f)) L.push({ f, n: 1 });
     // les premiers pas sur la Lune et sur Mars restent au joueur ; les satellites promis à un client restent en stock
@@ -815,9 +821,9 @@ Object.assign(G, {
     let why = 'Attend une fusée adaptée';
     for (const d of D) for (const r of [...s.rockets].sort((a, b) => ROCKETS[a.id].cap - ROCKETS[b.id].cap)) {
       const R = ROCKETS[r.id], cap = this.reach(r.id, SATS[d.f].o); if (!this.lifts(r.id, d.f)) continue;
-      const lack = R.t - s.fuel[R.fuel]; if (lack > 0) { const c = lack * FUEL[R.fuel].buy; if (!s.bot.on.fuel || !this.can(c) || !this.buyFuel(R.fuel, lack + 1e-6)) { why = `Attend ${Math.ceil(lack)} t de ${R.fuel === 'k' ? 'kérosène' : 'méthane'}`; continue; } this.note(`Livraison express, ${fmt(c)}`); }
+      const lack = R.t - s.fuel[R.fuel]; if (lack > 0) { const c = lack * FUEL[R.fuel].buy; if (!this.rules().fuel || !this.can(c) || !this.buyFuel(R.fuel, lack + 1e-6)) { why = `Attend ${Math.ceil(lack)} t de ${R.fuel === 'k' ? 'kérosène' : 'méthane'}`; continue; } this.note(`Livraison express, ${fmt(c)}`); }
       const sats = {}; let room = cap; for (const e of SATS[d.f].kind ? [d] : [d, ...D.filter(e => e !== d && !SATS[e.f].kind && SATS[e.f].o === SATS[d.f].o)]) { const n = Math.min(e.n, Math.floor(room / SATS[e.f].t + 1e-9)); if (n > 0) { sats[e.f] = n; room -= n * SATS[e.f].t; } }
-      s.load = { u: r.u, sats, ins: false }; s.pref.trip = 'tour'; if (s.bot.on.ins && this.can(this.plan().ins)) s.load.ins = true;
+      s.load = { u: r.u, sats, ins: false }; s.pref.trip = 'tour'; if (this.rules().ins && this.can(this.plan().ins)) s.load.ins = true;
       const bad = this.fault(.05); if (bad) s.pad = 2; const o = bad ? null : this.roll(); let out; if (o) { const had = s.money; out = this.land(o); if (this.onfly && !this.off) this.onfly(o, s.money - had); } else why = bad ? `Tir reporté de 2 jours : ${bad.n.toLowerCase()}` : this.plan().e[0]; s.pref.trip = trip; s.load = { u: s.rockets.some(x => x.u === mine.u) ? mine.u : s.rockets[0] ? s.rockets[0].u : 0, sats: {}, ins: mine.ins };
       if (bad) { this.note(why); return why; }
       if (o) { const m = o.win ? `Tir automatique réussi. ${out[0]}` : `Tir automatique raté : ${R.n} perdue`; this.note(m); this.say(m); return ''; }
@@ -825,7 +831,7 @@ Object.assign(G, {
     return why;
   },
   robot() { // une fois par jour, et à l'activation d'une règle (sans tir)
-    const s = this.s, on = s.bot.on, buy = (c, k = 1) => this.can(c * k);
+    const s = this.s, on = this.rules(), buy = (c, k = 1) => this.can(c * k);
     if (on.sign) for (const o of [...s.offers].sort((a, b) => b.pay - a.pay)) {
       if (s.jobs.length >= Math.min(4, this.val('usine'))) break; const r = this.carrier(o.f); if (!r) continue;
       const c = (this.stock('s', o.f) > (this.due()[o.f] || 0) ? 0 : this.quote('s', o.f).cost) + (Object.keys(ROCKETS).some(q => this.lifts(q, o.f) && this.stock('r', q)) ? 0 : this.quote('r', r).cost);
@@ -852,7 +858,7 @@ Object.assign(G, {
   setBot(k) { const b = this.s.bot; if (this.trial('mains')) return; if (k === 'all' || k === 'none') { for (const r in BOT) b.on[r] = k === 'all'; } else b.on[k] = !b.on[k]; if (k !== 'none') this.robot(); },
   keepAt(d) { const b = this.s.bot, i = KEEP.indexOf(b.keep); b.keep = KEEP[Math.max(0, Math.min(KEEP.length - 1, i + d))]; },
   botState(k) { // ce que fait la règle, ou ce qui la retient
-    const s = this.s, w = x => ['wait', x], ok = x => ['ok', x], low = c => w(`Attend ${fmt(c + s.bot.keep)} en caisse`); if (!s.bot.on[k]) return ['', ''];
+    const s = this.s, w = x => ['wait', x], ok = x => ['ok', x], low = c => w(`Attend ${fmt(c + s.bot.keep)} en caisse`); if (!s.bot.on[k]) return ['', '']; if (!this.auto()) return w('Attend la vitesse 1 h, 12 h ou 24 h');
     const fly = () => { const x = this.why; return x === undefined ? ok('Premier contrôle demain') : x ? w(x) : ok('Vient de tirer'); };
     switch (k) {
       case 'sign': return s.jobs.length >= Math.min(4, this.val('usine')) ? ok(`${s.jobs.length} contrat${s.jobs.length > 1 ? 's' : ''} en cours, un par chantier`) : s.offers.length ? w('Offres trop chères à honorer pour l’instant') : ok('Attend une nouvelle offre');
@@ -948,18 +954,18 @@ Object.assign(G, {
 
   // --- hors ligne : la base tourne au ralenti ; échéances des contrats gelées, aucune perte sur les comptes courants ---
   away(min) {
-    const d = Math.min(Math.floor(min / AWAY_MIN), this.mode().away), s = this.s; if (!(d >= 1)) return null;
+    const s = this.s; if (!(min > 0)) return null; const q = s.frac + min / this.dayMin(), d = Math.min(Math.floor(q), this.mode().away); s.frac = q % 1; if (d < 1) return null; // le jour entamé continue
     const a = { m: s.money, ok: s.st.ok, c: s.st.contracts, sci: s.sci, pop: s.col.pop }, say = this.say, L = []; this.off = true; this.say = x => L.push(x);
     try { for (let i = 0; i < d; i++) this.tick(); } finally { this.off = false; this.say = say; }
     return { d, max: d === this.mode().away, m: s.money - a.m, ok: s.st.ok - a.ok, c: s.st.contracts - a.c, sci: s.sci - a.sci, pop: s.col.pop - a.pop, log: L.filter(x => !/^(Tir auto|Satellite prêt|Le labo)/.test(x)).slice(-5) };
   },
   // rappels utiles pendant l'absence : [minutes, titre, texte]
   reminders() {
-    const s = this.s, L = []; for (const l of s.lines) L.push([l.left * AWAY_MIN, 'Usine', `${(l.k === 'r' ? ROCKETS : SATS)[l.id].n} : sortie d’usine`]);
-    for (const x of s.fix) if (x.left > 0) L.push([x.left * AWAY_MIN, 'Usine', `${ROCKETS[x.id].n} révisée, prête à revoler`]);
-    for (const m of s.miss) L.push([m.left * AWAY_MIN, 'Retour sur Terre', `${SATS[m.f].n} récupérée avec son équipage`]);
+    const s = this.s, L = [], M = this.dayMin(), at = n => Math.max(1, (n - s.frac) * M); for (const l of s.lines) L.push([at(l.left), 'Usine', `${(l.k === 'r' ? ROCKETS : SATS)[l.id].n} : sortie d’usine`]);
+    for (const x of s.fix) if (x.left > 0) L.push([at(x.left), 'Usine', `${ROCKETS[x.id].n} révisée, prête à revoler`]);
+    for (const m of s.miss) L.push([at(m.left), 'Retour sur Terre', `${SATS[m.f].n} récupérée avec son équipage`]);
     const j = [...s.jobs].sort((a, b) => a.left - b.left)[0]; if (j && j.left < 25) L.push([180, 'Contrat urgent', `${SATS[j.f].n} pour ${j.who} : il reste ${j.left} jours`]);
-    L.push([this.mode().away * AWAY_MIN, 'Cap Orbite', 'Votre base a tourné au maximum sans vous. Venez voir les gains.']);
+    L.push([at(this.mode().away), 'Cap Orbite', 'Votre base a tourné au maximum sans vous. Venez voir les gains.']);
     const out = []; for (const x of L.sort((a, b) => a[0] - b[0])) { const p = out[out.length - 1]; if (p && x[0] - p[0] < 20) { if (p[2].length < 90) p[2] += `. ${x[2]}`; } else out.push(x); }
     return out.slice(0, 5);
   },
@@ -1102,7 +1108,7 @@ Object.assign(G, {
 
   // --- à faire maintenant : ce qui attend une décision, du plus pressé au moins pressé ; ce que le mode automatique fait déjà n'y est pas ---
   todo() {
-    const s = this.s, on = s.bot.on, L = [], add = (go, a, t, d) => L.push({ go, a, t, d }), pl = (n, x) => `${n} ${x}${n > 1 ? 's' : ''}`, ready = Object.values(s.sats).some(n => n > 0);
+    const s = this.s, on = this.rules(), L = [], add = (go, a, t, d) => L.push({ go, a, t, d }), pl = (n, x) => `${n} ${x}${n > 1 ? 's' : ''}`, ready = Object.values(s.sats).some(n => n > 0);
     if (s.ev) add('base:jeu', EVENTS[s.ev.k].a, EVENTS[s.ev.k].n, `Votre réponse est attendue sous ${s.ev.left} j`);
     if (s.sos) add('base:jeu', 'capsule', SOS[s.sos.k].n, `Appel au secours, il reste ${s.sos.left} j`);
     if (s.boss.ask) add('base:riv:ask', 'visage' + BOSS[s.boss.ask.r].f, `${BOSS[s.boss.ask.r].n} attend votre réponse`, { duel: 'Un défi', ally: 'Une alliance', raid: 'Un client disputé' }[s.boss.ask.k] + `, encore ${s.boss.ask.left}\u00a0j`);
@@ -1187,7 +1193,7 @@ Object.assign(G, {
 
   // --- chaque jour ---
   world() {
-    const s = this.s; this.factory(); this.robot(); if (['fly', 'own', 'tour', 'supply'].some(k => s.bot.on[k])) this.why = this.autoFly();
+    const s = this.s; this.factory(); this.robot(); if (['fly', 'own', 'tour', 'supply'].some(k => this.rules()[k])) this.why = this.autoFly();
     if (!s.riv) { const p = s.day > 60 ? this.score() : 0; s.riv = { t0: s.day, b: [p * .6, p * .8, p * 1.05], next: 0, moon: s.st.sat.lune ? 'vous' : '', mars: s.st.sat.mars ? 'vous' : '' }; }
     for (const [k, w, m] of [['moon', 'lune', 120], ['mars', 'mars', 300]]) if (!s.riv[k]) {
       if (s.st.sat[w]) { s.riv[k] = 'vous'; s.money += m; this.say(`Vous arrivez sur ${w === 'lune' ? 'la Lune' : 'Mars'} avant vos rivaux : +${fmt(m)}`); }
@@ -1216,7 +1222,7 @@ Object.assign(G, {
     if (s.ev) { if (--s.ev.left <= 0) this.answer(EVENTS[s.ev.k].o.length - 1); }
     else { const q = s.then.findIndex(x => x.day <= s.day); if (q >= 0) this.happen(s.then.splice(q, 1)[0].k);
       else if (s.day % EVENT_EVERY === 10) { const L = Object.keys(EVENTS).filter(k => !EVENTS[k].seq && k !== s.evl && (!EVENTS[k].ok || EVENTS[k].ok(s))), N = L.filter(k => !s.evr.includes(k)), P = N.length ? N : L; this.happen(P[Math.floor(this.rnd() * P.length) % P.length]); } }
-    if (s.ev && s.bot.on.ev) { const o = EVENTS[s.ev.k].o, n = o.length - 1, k = ['soleil', 'debris', 'fuite'].includes(s.ev.k) && s.money >= this.evCost(o[0]) ? 0 : n, e = EVENTS[s.ev.k].n, m = this.answer(k); if (m) this.note(`${e} : ${m}`); }
+    if (s.ev && this.rules().ev) { const o = EVENTS[s.ev.k].o, n = o.length - 1, k = ['soleil', 'debris', 'fuite'].includes(s.ev.k) && s.money >= this.evCost(o[0]) ? 0 : n, e = EVENTS[s.ev.k].n, m = this.answer(k); if (m) this.note(`${e} : ${m}`); }
   },
 });
 Object.assign(G, {
@@ -1224,7 +1230,7 @@ Object.assign(G, {
   chance3(k, d) { const x = Math.sin(d * 127.1 + k * 311.7) * 43758.5453; return x - Math.floor(x); },
   wave(k, d) { let a = 0; for (const [z, w] of [[46, .3], [13, .16], [4, .07]]) { const q = d / z, i = Math.floor(q), f = q - i, e = f * f * (3 - 2 * f); a += (this.chance3(k * 7 + z, i) * (1 - e) + this.chance3(k * 7 + z, i + 1) * e - .5) * 2 * w; } return a; },
   shocks(k, d) { return this.s.bourse.sh.reduce((a, x) => d >= x.d && (x.k === k || x.k === '*') ? a + x.x * Math.exp(-(d - x.d) / 40) : a, 0); },
-  shock(k, x) { const b = this.s.bourse; b.sh = [...b.sh, { k, x, d: this.s.day }].slice(-10); },
+  shock(k, x) { const b = this.s.bourse; b.sh = [...b.sh, { k, x, d: this.s.day }].slice(-40); },
   faith(n) { const b = this.s.bourse; b.conf = Math.max(5, Math.min(100, b.conf + n)); },
   listed() { return [...Object.keys(FIRMS), ...RIVALS.map((x, i) => 'r' + i).filter((k, i) => !this.s.own[i])]; },
   firm(k) { if (FIRMS[k]) return FIRMS[k]; const i = +k[1], x = RIVALS[i]; return { n: x.n, d: 'Votre rival', v: this.price(i), vol: 1.1, y: .0012, riv: i }; },
@@ -1246,7 +1252,7 @@ Object.assign(G, {
   recall(n) { const b = this.s.bourse; n = Math.min(n, b.fl); const c = b.px * (1 + n * .125) * n * (1 + TRADE); if (!b.on || n < .001 || !this.pay(c)) return false; b.fl = Math.round((b.fl - n) * 1000) / 1000; b.px *= 1 + n * .25; return c; },
   market() { // chaque jour : confiance, cours et objectif des actionnaires
     const s = this.s, b = s.bourse; b.sh = b.sh.filter(x => s.day - x.d < 260); if (!b.on) return; const now = [s.st.ok, s.st.launch, s.st.contracts], [a, l, c] = now.map((x, i) => x - (b.snap || now)[i]); b.snap = now;
-    this.faith(a * 1.2 - (l - a) * 5 + c * .8 + (DIVS[b.div].c - b.conf) * .02); b.px += (this.fair() - b.px) * .16; b.h = [...b.h, Math.round(b.px * 10) / 10].slice(-91);
+    this.faith(a * 1.2 - (l - a) * 5 + c * .8 + (DIVS[b.div].c - b.conf) * .02); b.px += (this.fair() - b.px) * .16; b.h = [...b.h, Math.round(b.px * 10) / 10].slice(-366);
     if (this.off) return; const g = b.goal; if (g) { const p = this.goalGot(); if (p >= g.n) { s.money += g.m; b.won++; b.goal = null; b.next = s.day + 25; this.faith(12); this.say(`Actionnaires ravis : prime de ${fmt(g.m)}`); } else if (--g.left <= 0) { b.goal = null; b.next = s.day + 25; this.faith(-8); this.say('Objectif des actionnaires manqué : la confiance baisse un peu'); } }
     else if (s.day >= b.next) { const k = ['ok', 'contracts'][s.day % 2], n = (k === 'ok' ? 4 : 2) + s.day % 3; b.goal = { k, n, t0: s.st[k], left: 60, m: Math.round(this.big() * .8) }; this.say('Les actionnaires fixent un nouvel objectif : voyez Base > Bourse'); }
   },
@@ -1270,4 +1276,4 @@ Object.assign(G, {
   projSci() { return this.gain('oeil'); },
 });
 function fmt(x) { const a = Math.abs(x); return x.toLocaleString('fr-FR', { minimumFractionDigits: 0, maximumFractionDigits: a >= 100 ? 0 : a < 1 ? 2 : 1 }) + ' M$'; }
-if (typeof module !== 'undefined') module.exports = { CITY, FETES, TRIALS, WEEK, CAMPUS, BOSS, DUELS, PILOT, BRANCHES, PROJ, FIRMS, DIVS, FAULTS, DEPOT, STORIES, DAILY, LANDS, DOMAINS, TALENTS, CORE, MODS, SW, SH, mor, FAR, PLANS, MODES, SITES, SOS, ACHS, BOT, KEEP, PARTS, COL, EVENTS, CONST, UPS, LOANS, G, SATS, ROCKETS, TECHS, BUILD, GOALS, FUEL, ORBITS };
+if (typeof module !== 'undefined') module.exports = { PACES, CITY, FETES, TRIALS, WEEK, CAMPUS, BOSS, DUELS, PILOT, BRANCHES, PROJ, FIRMS, DIVS, FAULTS, DEPOT, STORIES, DAILY, LANDS, DOMAINS, TALENTS, CORE, MODS, SW, SH, mor, FAR, PLANS, MODES, SITES, SOS, ACHS, BOT, KEEP, PARTS, COL, EVENTS, CONST, UPS, LOANS, G, SATS, ROCKETS, TECHS, BUILD, GOALS, FUEL, ORBITS };

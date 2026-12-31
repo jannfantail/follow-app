@@ -2,6 +2,7 @@
 // Usage : node fusee/test/sim.js
 const assert = require('assert');
 const { STORIES, DAILY, LANDS, DOMAINS, TALENTS, CORE, MODS, SW, SH, mor, FAR, PLANS, MODES, SITES, SOS, ACHS, BOT, KEEP, PARTS, COL, EVENTS, LOANS, G, SATS, ROCKETS, TECHS, BUILD, GOALS, FUEL, ORBITS } = require('../web/game.js');
+{ const born = G.fresh; G.fresh = m => ({ ...born.call(G, m), pace: 3600 }); } // un jour d'une heure : le mode automatique a le droit de travailler
 G.dice = () => 1; // pas d'incident au hasard dans les essais
 function rng(a) { return () => { a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
 const MARS = GOALS.findIndex(g => g.n.includes('habitat sur Mars')), NET = GOALS.findIndex(g => g.n.includes('lots internet'));
@@ -120,7 +121,7 @@ function play(seed, max) {
   s.crew = [{ i: 900, n: 'A B', r: 'pilote', lv: 3, fl: 0, st: 'base', left: 0 }]; s.pref.trip = 'sos'; s.sos = null; assert(Array.isArray(fly('faucon', { capsule: 1 }))); const got = [0, 1, 2, undefined].map(d => { s.crew[0].st = 'base'; s.miss = []; s.sos = { k: 'panne', left: 9, pay: 100 }; s.fuel = { k: 2500, m: 3000 }; s.pad = 0; s.wx = 'calme'; s.rockets = [{ u: 1, id: 'faucon', fl: 0 }]; s.sats.capsule = 1; s.load = { u: 1, sats: { capsule: 1 }, ins: false }; G.rnd = () => 0; const o = G.roll(); if (d !== undefined) o.dock = d; const b = s.money; G.land(o); return Math.round(s.money - b); }); assert.deepStrictEqual(got, [70, 100, 150, 100]); assert.strictEqual(s.sos, null); s.pref.trip = 'tour'; G.rnd = () => .3;
   s.jobs = []; for (let i = 0; i < 90; i++) { s.ev = null; G.tick(); if (s.sos) break; } assert(s.sos && s.sos.pay > 0); const lf = s.sos.left;
   // hors ligne
-  G.setBot('none'); s.auto = {}; s.jobs = [{ i: 1, f: 'nav', who: 'x', pay: 9, adv: 1, left: 7 }]; const day = s.day; assert.strictEqual(G.away(3), null); assert.strictEqual(G.away(-50), null); assert.strictEqual(G.away(NaN), null); let q = G.away(41); assert.strictEqual(q.d, 10); assert.strictEqual(s.day, day + 10); assert.strictEqual(s.jobs[0].left, 7); assert.strictEqual(s.sos.left, lf); q = G.away(1e9); assert.strictEqual(q.d, 120); assert(q.max && !G.off);
+  G.setBot('none'); s.auto = {}; s.jobs = [{ i: 1, f: 'nav', who: 'x', pay: 9, adv: 1, left: 7 }]; s.pace = 5; const day = s.day; assert.strictEqual(G.away(3), null); assert.strictEqual(G.away(-50), null); assert.strictEqual(G.away(NaN), null); let q = G.away(38); assert.strictEqual(q.d, 10, '3 + 38 minutes'); assert.strictEqual(s.day, day + 10); s.pace = 3600; assert.strictEqual(s.jobs[0].left, 7); assert.strictEqual(s.sos.left, lf); q = G.away(1e9); assert.strictEqual(q.d, 120); assert(q.max && !G.off);
   s = G.s = G.fresh(); s.money = 5; s.fuel.k = 60; s.lvl.labo = 3; assert(G.net() < 0); G.away(480); assert(s.money >= 5 - 1e-9, 'aucune perte hors ligne'); assert(G.reminders().length > 0);
   // difficulté
   const pay = Object.keys(MODES).map(k => { G.s = G.fresh(k); G.rnd = () => .5; G.offer(); return [G.s.money, G.s.offers[0].pay, G.upkeep()]; }); assert(pay[0][1] > pay[1][1] && pay[1][1] > pay[2][1] && pay[2][2] > pay[1][2] && pay[1][0] === 60);
@@ -202,6 +203,12 @@ const c = JSON.parse(JSON.stringify(G.s)); assert(G.load(c)); assert(!G.load({ v
   s.tech = Object.fromEntries(Object.keys(TECHS).map(t => [t, 1])); s.money = 1e7; s.sci = 1e6; s.day += 9; s.st.sat.mars = 1; s.st.ok = 20; s.st.launch = 20; s.st.contracts = 9; s.sta.m.coeur = 1; s.sta.sup = 3; s.rockets = [{ u: 1, id: 'titan', fl: 0 }]; s.sats = { meteo: 2 }; s.pad = 0; s.jobs = []; s.lines = []; G.happen('comete');
   const L = G.todo(); assert(L.length > 6, String(L.length)); assert.strictEqual(L[0].go, 'base:jeu'); s.bot.on = { own: true, inf: true }; n = G.todo().length; assert.strictEqual(n, L.length - 2, 'le mode automatique retire ses tâches'); assert(G.soon().length <= 5);
   const old = JSON.parse(JSON.stringify(s)); delete old.pil; assert(G.load(old)); assert(G.stars('venus') === 0); G.tick(); G.todo();
+}
+{ // durée d'un jour : 24 h, 12 h, 1 h, 60 s, 5 s ; automatique seulement à partir d'une heure
+  const { PACES } = require('../web/game.js'); assert.deepStrictEqual(Object.keys(PACES).map(Number).sort((a, b) => a - b), [5, 60, 3600, 43200, 86400]);
+  for (const p of [5, 60, 3600, 43200, 86400]) { const s = G.s = G.fresh(); s.pace = p; s.money = 5000; s.lvl.usine = 1; s.lines = []; s.sats = {}; s.offers = []; G.setBot('all'); s.auto = { 's:meteo': 2 }; G.offer(); for (let i = 0; i < 3; i++) G.tick(); const did = s.bot.log.length > 0, ok = p >= 3600; assert.strictEqual(G.auto(), ok); assert.strictEqual(did, ok, `automatique à ${p}`); assert.strictEqual(s.jobs.length > 0, ok); assert(Object.values(s.bot.on).every(Boolean), 'réglages gardés'); assert.strictEqual(/Attend la vitesse/.test(G.botState('sign')[1]), !ok);
+    s.frac = 0; const d = s.day, P = Math.max(4, p / 60); assert.strictEqual(G.away(P * .6), null); assert.strictEqual(G.away(P * .6).d, 1); assert(Math.abs(s.frac - .2) < 1e-9); assert.strictEqual(s.day, d + 1); assert.strictEqual(G.away(P * 9999).d, 120); }
+  const o = JSON.parse(JSON.stringify(G.s)); delete o.pace; delete o.frac; assert(G.load(o)); assert.strictEqual(G.s.pace, 3600); o.bot.on = {}; o.auto = {}; assert(G.load(o)); assert.strictEqual(G.s.pace, 5); assert.strictEqual(G.s.frac, 0);
 }
 { // la Cité, en temps réel, et les vraies dates
   const { CITY, FETES } = require('../web/game.js'), H = 36e5; const s = G.s = G.fresh(); let now = 1e12; assert(!G.cityGo(now)); s.st.ok = 3; assert(!G.cityGo(now), 'pas assez d’argent'); s.money = 1e6; s.sci = 1e5;

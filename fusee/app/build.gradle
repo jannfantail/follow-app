@@ -7,8 +7,8 @@ android {
         applicationId 'ch.caporbite.jeu'
         minSdk 26
         targetSdk 34
-        versionCode 20
-        versionName '3.6'
+        versionCode 21
+        versionName '3.7'
     }
     // Le jeu lui-même : fusee/web, embarqué tel quel dans l'APK
     sourceSets.main.assets.srcDirs = ['../web']
